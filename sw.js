@@ -1,7 +1,7 @@
-/* 数字彩票工作台 Service Worker · v47
+/* 数字彩票工作台 Service Worker · v48
    壳缓存（随版本换）与大文件缓存（跨版本复用）分离：
    升级只换小壳，13MB 大文件不重下；后台仅用 HEAD 比对 ETag，变了才重拉。 */
-var SHELL='yb-lot-shell-v47';
+var SHELL='yb-lot-shell-v48';
 var ASSET='yb-lot-assets-v1';
 var BOOT=['./','./index.html','./lottery.html','./manifest.webmanifest','./install.html','./icon-180.png','./icon-192.png','./icon-512.png'];
 var BIG=['./彩票模拟试玩选号页.html','./彩票模拟试玩选号页_排列型.html','./组合型四彩种_销量实票开奖统一.html',
@@ -12,6 +12,9 @@ self.addEventListener('install',function(e){self.skipWaiting();
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){
  /* 只清旧版壳；大文件缓存不动，避免每次升级重下 13MB */
  return Promise.all(ks.filter(function(k){return k.indexOf('yb-lot-shell-')===0&&k!==SHELL}).map(function(k){return caches.delete(k)}))
+}).then(function(){return caches.open(ASSET)}).then(function(c){
+ /* 关键修复：缓存优先会让改过的大文件永远拿不到新版，这里精准失效 */
+ return Promise.all(['./彩票模拟试玩选号页.html','./pick_data.js'].map(function(u){return c.delete(u).catch(function(){})}))
 }).then(function(){return self.clients.claim()}))});
 
 function isBig(u){var p=u.pathname;

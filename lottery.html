@@ -194,9 +194,9 @@ html.shellmode #ybTip{display:block}
   var r=window.requestIdleCallback||function(cb){return setTimeout(cb,300)};
   r(function(){
    if(slow||document.hidden)return;
-   var bs=document.querySelectorAll('[data-k]'),n=0;
-   for(var i=0;i<bs.length&&n<3;i++){var k=bs[i].getAttribute('data-k');
-    if(MAP[k]&&!seen[k]){prefetch(k);n++}}
+   /* v53：只补 1 个轻量页；combo/arr 各 1MB+，交给 touchstart 按真实意图预取 */
+   var light=['funcs','issues','auto'];
+   for(var i=0;i<light.length;i++){if(MAP[light[i]]&&!seen[light[i]]){prefetch(light[i]);break}}
   },{timeout:4000});
  })();
  /* v45：引擎/UI 秒起，绝不等 5MB 台账；全量数据只在闲时或用户要时补 */
@@ -204,14 +204,14 @@ html.shellmode #ybTip{display:block}
   ready();
   var r=window.requestIdleCallback||function(cb){return setTimeout(cb,300)};
   var fire=function(){if(window.__ENGINE_FIRED)return;window.__ENGINE_FIRED=1;
-   inject('data.js',function(){
+   r(function(){inject('data.js',function(){
     try{window.dispatchEvent(new Event('yb-data-ready'))}catch(e){}
-    if(IN)inject('pack.js',function(){})})};
+    if(IN)setTimeout(function(){r(function(){inject('pack.js',function(){})},{timeout:6000})},6000)})},{timeout:5000})};
   window.addEventListener('yb-need-engine',fire,{once:true});
   window.addEventListener('yb-balls-visible',function(){if(window.__YB_SLOW__)return;
    setTimeout(function(){r(fire,{timeout:4000})},window.__YB_SLOW__?60000:26000)},{once:true});
   /* 闲时才补，不抢首屏与联网快照带宽 */
-  setTimeout(function(){r(fire,{timeout:6000})},window.__YB_SLOW__?60000:28000);
+  setTimeout(function(){r(fire,{timeout:6000})},window.__YB_SLOW__?60000:38000);
  }
  function afterPaint(){requestAnimationFrame(function(){setTimeout(start,24)})}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',afterPaint,{once:true});
@@ -881,16 +881,22 @@ function online(){
  });
 }
 function checkAll(){if(ST.busy)return Promise.resolve(null);
- if(quiet()){if(!window.__YB_CHK_PEND)window.__YB_CHK_PEND=setTimeout(function(){window.__YB_CHK_PEND=0;checkAll()},3000);return Promise.resolve(null)}
+ if(quiet()){if(!window.__YB_CHK_PEND)window.__YB_CHK_PEND=setTimeout(function(){window.__YB_CHK_PEND=0;if(!quiet()&&!document.hidden)checkAll()},Math.max(1000,(window.__YB_QUIET_UNTIL||Date.now())-Date.now()+800));return Promise.resolve(null)}
  ST.busy=1;offline();
  return online().then(function(x){ST.busy=0;return x}).catch(function(){ST.busy=0;offline();return null})}
 function auto(){try{if(ST.sig!==sig()||ST.watch!==bj().day)checkAll();else{ST.checks++;ST.at=now();log('核对','自动检查（签名未变）');save()}}catch(e){}}
 var SHELL=(function(){try{return window.parent!==window}catch(e){return true}})();
-if(SHELL)setTimeout(function(){checkAll()},1200);
-else{
- setTimeout(checkAll,900);
- window.addEventListener('yb-build-done',function(){checkAll()},{once:true});
-}
+/* v53：首屏 900/1200ms 就并发 35 路数据源，是「每次开都卡」的头号元凶。
+   改为静置 8s 且无交互才跑一次；用户一动手就顺延，绝不抢首屏与球阵解析。 */
+(function(){var last=Date.now(),fired=0;
+ document.addEventListener('click',function(){last=Date.now()},{capture:true,passive:true});
+ document.addEventListener('touchstart',function(){last=Date.now()},{capture:true,passive:true});
+ var kick=function(ms){setTimeout(function(){
+  if(fired||quiet()||document.hidden||Date.now()-last<6000)return;
+  fired=1;checkAll()},ms)};
+ kick(SHELL?9000:8000);
+ window.addEventListener('yb-build-done',function(){kick(2500)},{once:true});
+})();
 ST.net={checked:0,total:ALL_FEEDS.length,sources:ALL_FEEDS.length,ok:0,altOk:0,mainOk:0,add:0,ms:0,at:now(),upAt:''};save();
 setInterval(auto,30*60*1000);
 setInterval(function(){var b=bj();if(ST.watch!==b.day){ST.watch=b.day;log('日切','北京时间跨日 '+b.day+'，触发每期重拉');checkAll()}
@@ -1409,7 +1415,7 @@ function revealFrame(f){if(!f)return;
  /* DOM 内容齐了就提前揭示，不必等 iframe load 的全部子资源 */
  var tries=0,probe=setInterval(function(){if(f.dataset.ready==='1'){clearInterval(probe);return}
   var d=null;try{d=f.contentDocument}catch(e){}
-  if(!d){if(++tries>200)clearInterval(probe);return}
+  if(!d){if(++tries>100)clearInterval(probe);return}
   if(f.dataset.k==='combo'&&d.querySelectorAll('#zones .ball').length>=8){clearInterval(probe);done();
    try{window.dispatchEvent(new Event('yb-balls-visible'));
     setTimeout(function(){try{f.contentWindow.postMessage('YB_LATE_GO','*')}catch(e){}},600);
@@ -1417,7 +1423,7 @@ function revealFrame(f){if(!f)return;
    return}
   var EXP={combo:15,arr:13,uni:4,tkarr:4,issues:5,auto:5,model:11,funcs:3},nc=EXP[f.dataset.k]||5;
   if(d.querySelectorAll('.card').length>=nc){clearInterval(probe);done();return}
-  if(++tries>200)clearInterval(probe)},60);
+  if(++tries>100)clearInterval(probe)},120);
  /* 旧版 1.2s 强制揭示是「点选号页直接白屏」的元凶：iframe 还在下载 1.3MB，
     空白文档被提前显示。骨架现在一直盖到 load/球阵出现；12s 才给可操作提示，且绝不揭示空白帧。 */
  setTimeout(function(){if(f.dataset.ready==='1'||!f.isConnected)return;
@@ -1452,17 +1458,19 @@ function preload(){var idle=window.requestIdleCallback||function(cb){return setT
  idle(step,{timeout:3000})}
 /* v47：首屏一就绪就在空闲片段预建选号页，点开时已在池中秒切；
    后台 5MB 台账/35 路联网已被静默期与延后压住，预建不再与它们互抢 */
+/* v53：后台预建 1.3MB 选号页会产生长任务顶住主线程，原 900ms/3.5s 太早。
+   改为静置 6s 且无交互、空闲片段才建一次；用户一进来就操作完全不受影响。 */
 (function(){var last=Date.now(),r=window.requestIdleCallback||function(cb){return setTimeout(cb,300)};
  document.addEventListener('click',function(){last=Date.now()},{capture:true,passive:true});
  document.addEventListener('touchstart',function(){last=Date.now()},{capture:true,passive:true});
  var build=function(){
   if(IN_SHELL||window.__YB_SLOW__||document.hidden||cur!=='home')return;
-  if(Date.now()-last<600)return;
+  if(Date.now()-last<6000)return;
   if(POOL.combo||document.querySelector('iframe.pf[data-k=combo]'))return;
-  r(function(){if(cur==='home'&&!POOL.combo)enqueue('combo',false)},{timeout:4000});
+  r(function(){if(cur==='home'&&!POOL.combo&&Date.now()-last>=6000)enqueue('combo',false)},{timeout:5000});
  };
- setTimeout(function(){r(build,{timeout:4000})},900);
- setTimeout(build,3500);
+ setTimeout(function(){r(build,{timeout:5000})},6000);
+ setTimeout(build,12000);
 })();
 /* 静置 6.5s 且无交互才后台备好最常用重页，避免预建长任务顶住用户操作 */
 /* 首屏一就绪立刻后台备好最常用重页：长任务发生在用户看首页时，点选号即瞬切 */

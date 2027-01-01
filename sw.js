@@ -1,7 +1,7 @@
 /* 数字彩票工作台 Service Worker · v44
    壳缓存（随版本换）与大文件缓存（跨版本复用）分离：
    升级只换小壳，13MB 大文件不重下；后台仅用 HEAD 比对 ETag，变了才重拉。 */
-var SHELL='yb-lot-shell-v44';
+var SHELL='yb-lot-shell-v45';
 var ASSET='yb-lot-assets-v1';
 var BOOT=['./','./index.html','./lottery.html','./manifest.webmanifest','./install.html','./icon-180.png','./icon-192.png','./icon-512.png'];
 var BIG=['./彩票模拟试玩选号页.html','./彩票模拟试玩选号页_排列型.html','./组合型四彩种_销量实票开奖统一.html',

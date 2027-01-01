@@ -130,6 +130,12 @@ html.shellmode #ybTip{display:block}
  var IN=(function(){try{return window.parent!==window||/tencent\.com|yuanbao/.test(location.host)}catch(e){return true}})();
  window.__IN_SHELL=IN;window.__DATA_DONE=0;
  window.__YB_SLOW__=(function(){try{var c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;return !!(c&&(c.saveData||/^(slow-)?2g$/.test(c.effectiveType||'')))}catch(e){return false}})();
+ /* SW 换版后自动刷一次，避免一直停在旧缓存画面 */
+ try{var _had=navigator.serviceWorker&&navigator.serviceWorker.controller;
+  if(_had&&navigator.serviceWorker.addEventListener)navigator.serviceWorker.addEventListener('controllerchange',function(){
+   if(window.__YB_RELOADED)return;window.__YB_RELOADED=1;
+   try{if(sessionStorage.getItem('yb-sw-ver')==='v45')return;sessionStorage.setItem('yb-sw-ver','v45');location.reload()}catch(e){}
+  })}catch(e){}
  function inject(src,cb){var s=document.createElement('script');s.src=src;s.async=true;
   s.onload=cb;s.onerror=function(){cb()};document.head.appendChild(s)}
  function go(){if(window.__DATA_DONE)return;window.__DATA_DONE=1;
@@ -141,20 +147,20 @@ html.shellmode #ybTip{display:block}
   if(t)window.__PENDING_K=t.getAttribute('data-k')},{capture:true,passive:true});
  if(location.protocol==='https:'||/^localhost$|^127\.0\.0\.1$/.test(location.hostname)){
   setTimeout(function(){try{navigator.serviceWorker.register('./sw.js')}catch(e){}},60)}
- /* 选号页(552KB) 优先：大体积台账 data.js 等它 load 完再注入，避免 4G 下互抢带宽、手机 CPU 上互抢主线程 */
- function start(){var fire=function(){if(window.__ENGINE_FIRED)return;window.__ENGINE_FIRED=1;
-   inject('data.js',function(){if(IN)inject('pack.js',ready);else ready()})};
-  if(IN||window.__COMBO_READY){fire();return}
-  var t=setTimeout(function(){if(!window.__COMBO_READY){window.__COMBO_READY=1;fire()}},window.__YB_SLOW__?60000:11000);
-  /* 5.1MB 台账只在「球阵已可见 + 静置」后才启动：它不该出现在打开选号页的链路上 */
-  window.addEventListener('yb-balls-visible',function(){if(window.__YB_SLOW__)return;clearTimeout(t);
-   var r=window.requestIdleCallback||function(cb){return setTimeout(cb,300)};
-   setTimeout(function(){r(fire,{timeout:3000})},2500)},{once:true});
-  /* 用户切到台账相关页签时立刻补齐 */
-  window.addEventListener('yb-need-engine',function(){clearTimeout(t);fire()},{once:true});
-  /* 兜底：15s 后无论如何启动，保证离线时引擎仍在 */
-  setTimeout(function(){if(!window.__DATA_DONE&&!window.__ENGINE_FIRED)fire()},window.__YB_SLOW__?60000:15000)}
- /* 先让壳画出一帧，再下载体积最大的台账脚本 */
+ /* v45：引擎/UI 秒起，绝不等 5MB 台账；全量数据只在闲时或用户要时补 */
+ function start(){
+  ready();
+  var r=window.requestIdleCallback||function(cb){return setTimeout(cb,300)};
+  var fire=function(){if(window.__ENGINE_FIRED)return;window.__ENGINE_FIRED=1;
+   inject('data.js',function(){
+    try{window.dispatchEvent(new Event('yb-data-ready'))}catch(e){}
+    if(IN)inject('pack.js',function(){})})};
+  window.addEventListener('yb-need-engine',fire,{once:true});
+  window.addEventListener('yb-balls-visible',function(){if(window.__YB_SLOW__)return;
+   setTimeout(function(){r(fire,{timeout:4000})},3000)},{once:true});
+  /* 闲时才补，不抢首屏与联网快照带宽 */
+  setTimeout(function(){r(fire,{timeout:6000})},window.__YB_SLOW__?60000:9000);
+ }
  function afterPaint(){requestAnimationFrame(function(){setTimeout(start,24)})}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',afterPaint,{once:true});
  else afterPaint();
@@ -261,7 +267,7 @@ body{margin:0;background:#f4f6fb;color:#1c2740;font:13.5px/1.6 -apple-system,Bli
  padding:7px 9px;margin:0 0 10px;line-height:1.7}
 </style></head><body>
 <script>/* 选号页最早起步：主壳还在解析时就开始加载/解析球阵页，点击即已在池中 */
-(function(){try{if(window.parent!==window||/tencent\.com|yuanbao/.test(location.host))return;
+(function(){try{if(true)return;if(window.parent!==window||/tencent\.com|yuanbao/.test(location.host))return;
  var f=document.createElement('iframe');f.className='pf';f.dataset.k='combo';
  f.setAttribute('loading','eager');f.setAttribute('inert','');
  f.style.cssText='width:100%;height:calc(100vh - 116px - env(safe-area-inset-top));border:0;background:#fff;display:none;position:absolute;left:0;top:calc(116px + env(safe-area-inset-top));z-index:0';
@@ -805,8 +811,8 @@ function auto(){try{if(ST.sig!==sig()||ST.watch!==bj().day)checkAll();else{ST.ch
 var SHELL=(function(){try{return window.parent!==window}catch(e){return true}})();
 if(SHELL)setTimeout(function(){checkAll()},1200);
 else{
+ setTimeout(checkAll,900);
  window.addEventListener('yb-build-done',function(){checkAll()},{once:true});
- setTimeout(function(){if(!window.__YB_BUILD_DONE)checkAll()},15000);
 }
 ST.net={checked:0,total:ALL_FEEDS.length,sources:ALL_FEEDS.length,ok:0,altOk:0,mainOk:0,add:0,ms:0,at:now(),upAt:''};save();
 setInterval(auto,30*60*1000);
@@ -821,6 +827,9 @@ function bootLocal(){try{var inline=window.YB_LIVE_SNAPSHOT;
   offline()}
 if(document.readyState==='complete')setTimeout(bootLocal,0);
  else window.addEventListener('load',function(){setTimeout(bootLocal,0)},{once:true});
+window.addEventListener('yb-data-ready',function(){
+ try{D=window.YB_LOT_DATA||D;CACHE={};offline();window.dispatchEvent(new Event('yb-engine-ready'))}catch(e){}
+});
 window.YB_LOT_ENGINE={offline:offline,online:online,checkAll:checkAll,rows:rows,lots:LOTS,sig:sig,
  state:function(){return {ver:ST.ver,at:ST.at,sig:ST.sig,runs:ST.runs,checks:ST.checks,watch:ST.watch,log:ST.log,lot:ST.lot,busy:ST.busy,srcState:ST.srcState,liveAt:ST.liveAt,liveN:ST.liveN,net:ST.net}},
  feeds:FEEDS,altFeeds:ALT_FEEDS,allFeeds:ALL_FEEDS,live:function(){return LIVE},upAt:function(){return ST.upAt||''}};
@@ -1356,10 +1365,10 @@ function preload(){var idle=window.requestIdleCallback||function(cb){return setT
   enqueue(PRELOAD[i++],false);
   setTimeout(function(){idle(step,{timeout:4000})},150)};
  idle(step,{timeout:3000})}
-if(!IN_SHELL&&!window.__YB_SLOW__)setTimeout(preload,1600);
+/* v45：空闲预建默认关闭，改为严格按需（见 show/go） */
 /* 静置 6.5s 且无交互才后台备好最常用重页，避免预建长任务顶住用户操作 */
 /* 首屏一就绪立刻后台备好最常用重页：长任务发生在用户看首页时，点选号即瞬切 */
-try{if(!IN_SHELL&&!window.__YB_SLOW__&&!document.hidden&&!POOL.combo&&!document.querySelector('iframe.pf[data-k=combo]'))enqueue('combo',false)}catch(e){}
+/* v45：选号页不再首屏预建，点 tab 时才建 */
 
 function home(){var E=window.YB_LOT_ENGINE;if(!E)return;var s=E.state(),l=s.lot||{};if(!Object.keys(l).length)return;var sum=0,lv=0;
  Object.keys(l).forEach(function(k){sum+=(l[k].stored||0);lv+=(l[k].levels||0)});

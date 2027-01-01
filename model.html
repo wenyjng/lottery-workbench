@@ -38,7 +38,14 @@ table.det{width:100%;border-collapse:collapse;font-size:11px;display:block;overf
 <script>
 (function(){'use strict';var $=function(i){return document.getElementById(i)},
  D=(window.parent&&window.parent.YB_LOT_DATA)||window.YB_LOT_DATA;
- if(!D){try{var _x=new XMLHttpRequest();_x.open('GET','data.js',false);_x.send();(new Function(_x.responseText))();D=window.YB_LOT_DATA}catch(e){}}
+ /* v55：同步 XHR 拉 5MB data.js + eval 会锁死 iframe 主线程，load 与骨架探测全部饿死。
+    改为向同源父页要引擎：父页注入完 5MB 后发 yb-engine-ready，本帧重载即拿到 parent.YB_LOT_DATA。 */
+ if(!D){var P=window.parent;
+  try{P.addEventListener('yb-engine-ready',function(){try{location.reload()}catch(e){}},{once:true})}catch(e){}
+  try{P.dispatchEvent(new Event('yb-need-engine'))}catch(e){}
+  try{document.body.insertAdjacentHTML('afterbegin','<div class="card" style="padding:18px;text-align:center;color:#5b6880">台账准备中…</div>')}catch(e){}
+  return;
+ }
  function esc(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
  function P2(x){return x<10?'0'+x:''+x}
  var CFG={dlt:{n:'大乐透',M:35,k:5},ssq:{n:'双色球',M:33,k:6},qlc:{n:'七乐彩',M:30,k:7},kl8:{n:'快乐8',M:80,k:20},

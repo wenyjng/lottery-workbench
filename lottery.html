@@ -209,7 +209,7 @@ html.shellmode #ybTip{display:block}
   var fire=function(){if(window.__ENGINE_FIRED)return;window.__ENGINE_FIRED=1;
    inject('data.js',function(){
     try{window.dispatchEvent(new Event('yb-data-ready'))}catch(e){}
-    if(IN)setTimeout(function(){inject('pack.js',function(){})},400)})};
+    if(IN)setTimeout(function(){r(function(){inject('pack.js',function(){})},{timeout:6000})},2500)})};
   window.addEventListener('yb-need-engine',fire,{once:true});
   window.addEventListener('yb-balls-visible',function(){if(window.__YB_SLOW__)return;
    setTimeout(function(){r(fire,{timeout:4000})},window.__YB_SLOW__?60000:26000)},{once:true});
@@ -900,7 +900,9 @@ var SHELL=(function(){try{return window.parent!==window}catch(e){return true}})(
   fired=1;if(force)window.__YB_QUIET_UNTIL=0;checkAll()},ms)};
  kick(SHELL?9000:8000);
  /* 用户进入任一数据页：立刻联网校对一次，不受首屏静置与静默期约束 */
- window.addEventListener('yb-page-data',function(){kick(120,1)},{once:true});
+ /* v55：进入数据页 120ms 就并发 35 路，会与 5MB 注入/iframe 解析撞车。
+    延到 4s 静置后再校对一次；本地台账不依赖它。 */
+ window.addEventListener('yb-page-data',function(){kick(4000,0)},{once:true});
  window.addEventListener('yb-build-done',function(){kick(2500)},{once:true});
 })();
 ST.net={checked:0,total:ALL_FEEDS.length,sources:ALL_FEEDS.length,ok:0,altOk:0,mainOk:0,add:0,ms:0,at:now(),upAt:''};save();
@@ -1433,6 +1435,11 @@ function revealFrame(f){if(!f)return;
   if(++tries>(IV===60?200:100))clearInterval(probe)},IV);
  /* 旧版 1.2s 强制揭示是「点选号页直接白屏」的元凶：iframe 还在下载 1.3MB，
     空白文档被提前显示。骨架现在一直盖到 load/球阵出现；12s 才给可操作提示，且绝不揭示空白帧。 */
+ /* v55：iframe 同步长任务/异常导致 load 与 probe 都饿死时，3.2s 检查 DOM 有内容即揭示，
+    不再把骨架无限期挂在屏幕上（保留 12s 的重试/直渲入口）。 */
+ setTimeout(function(){if(f.dataset.ready==='1'||!f.isConnected)return;
+  var d2=null;try{d2=f.contentDocument}catch(e){}
+  if(d2&&d2.body&&d2.body.children.length){f.dataset.ready='1';f.style.visibility='visible';skeleton(0)}},3200);
  setTimeout(function(){if(f.dataset.ready==='1'||!f.isConnected)return;
   var sk=$('sk');if(!sk)return;var tip=sk.querySelector('.sktip');if(!tip)return;
   tip.innerHTML='页面载入较慢（首次约 1.3MB）· <a id="skRetry" style="color:#1f63e8;font-weight:700">点此重试</a> · <a id="skDirect" style="color:#1f63e8">用直渲模式</a>';

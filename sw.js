@@ -1,8 +1,8 @@
-/* 数字彩票工作台 Service Worker · v54
+/* 数字彩票工作台 Service Worker · v55
    本地优先（local-first）：壳命中缓存即渲染，后台一致性由显式版本换壳 + HEAD 比对补；
    Navigation Preload 让 SW 冷启动时浏览器并发发请求，缓存未命中直接复用，少一次往返；
    大文件跨版本复用，按彩种分片后启动只解析当前彩种那一份。 */
-var SHELL='yb-lot-shell-v54';
+var SHELL='yb-lot-shell-v55';
 var ASSET='yb-lot-assets-v1';
 var BOOT=['./','./index.html','./lottery.html','./manifest.webmanifest','./install.html','./version.txt','./icon-180.png','./icon-192.png','./icon-512.png'];
 var BIG=['./彩票模拟试玩选号页.html','./彩票模拟试玩选号页_排列型.html','./组合型四彩种_销量实票开奖统一.html',
@@ -34,7 +34,7 @@ self.addEventListener('activate',function(e){e.waitUntil(
      导致新 SW 已接管、页面却永远停在旧 HTML。这里由 SW 侧主动导航一次（仅换版时发生一次）。 */
   return self.clients.matchAll({type:'window',includeUncontrolled:true}).then(function(cs){
    return Promise.all(cs.map(function(cl){
-    try{cl.postMessage({YB_SW_VER:'v54'})}catch(e){}
+    try{cl.postMessage({YB_SW_VER:'v55'})}catch(e){}
     try{
      var u=new URL(cl.url);
      if(u.origin===self.location.origin&&!/[?&]yb-no-nav/.test(u.search)&&cl.navigate)

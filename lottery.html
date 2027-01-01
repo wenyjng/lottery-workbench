@@ -134,7 +134,7 @@ html.shellmode #ybTip{display:block}
  try{var _had=navigator.serviceWorker&&navigator.serviceWorker.controller;
   if(_had&&navigator.serviceWorker.addEventListener)navigator.serviceWorker.addEventListener('controllerchange',function(){
    if(window.__YB_RELOADED)return;window.__YB_RELOADED=1;
-   try{if(sessionStorage.getItem('yb-sw-ver')==='v46')return;sessionStorage.setItem('yb-sw-ver','v46');location.reload()}catch(e){}
+   try{if(sessionStorage.getItem('yb-sw-ver')==='v47')return;sessionStorage.setItem('yb-sw-ver','v47');location.reload()}catch(e){}
   })}catch(e){}
  function inject(src,cb){var s=document.createElement('script');s.src=src;s.async=true;
   s.onload=cb;s.onerror=function(){cb()};document.head.appendChild(s)}
@@ -1380,16 +1380,19 @@ function preload(){var idle=window.requestIdleCallback||function(cb){return setT
   enqueue(PRELOAD[i++],false);
   setTimeout(function(){idle(step,{timeout:4000})},150)};
  idle(step,{timeout:3000})}
-/* v46：首页静置 12s 且无交互 → 后台预建选号页，用户点开时已在池中秒切 */
-(function(){var last=Date.now();
+/* v47：首屏一就绪就在空闲片段预建选号页，点开时已在池中秒切；
+   后台 5MB 台账/35 路联网已被静默期与延后压住，预建不再与它们互抢 */
+(function(){var last=Date.now(),r=window.requestIdleCallback||function(cb){return setTimeout(cb,300)};
  document.addEventListener('click',function(){last=Date.now()},{capture:true,passive:true});
  document.addEventListener('touchstart',function(){last=Date.now()},{capture:true,passive:true});
- setTimeout(function(){
-  if(IN_SHELL||window.__YB_SLOW__||document.hidden||Date.now()-last<11000||cur!=='home')return;
+ var build=function(){
+  if(IN_SHELL||window.__YB_SLOW__||document.hidden||cur!=='home')return;
+  if(Date.now()-last<600)return;
   if(POOL.combo||document.querySelector('iframe.pf[data-k=combo]'))return;
-  var r=window.requestIdleCallback||function(cb){return setTimeout(cb,300)};
-  r(function(){if(cur==='home'&&Date.now()-last>=11000&&!POOL.combo)enqueue('combo',false)},{timeout:5000});
- },12500);
+  r(function(){if(cur==='home'&&!POOL.combo)enqueue('combo',false)},{timeout:4000});
+ };
+ setTimeout(function(){r(build,{timeout:4000})},900);
+ setTimeout(build,3500);
 })();
 /* 静置 6.5s 且无交互才后台备好最常用重页，避免预建长任务顶住用户操作 */
 /* 首屏一就绪立刻后台备好最常用重页：长任务发生在用户看首页时，点选号即瞬切 */

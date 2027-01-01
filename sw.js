@@ -1,11 +1,11 @@
-/* 数字彩票工作台 Service Worker · v44
+/* 数字彩票工作台 Service Worker · v47
    壳缓存（随版本换）与大文件缓存（跨版本复用）分离：
    升级只换小壳，13MB 大文件不重下；后台仅用 HEAD 比对 ETag，变了才重拉。 */
-var SHELL='yb-lot-shell-v46';
+var SHELL='yb-lot-shell-v47';
 var ASSET='yb-lot-assets-v1';
 var BOOT=['./','./index.html','./lottery.html','./manifest.webmanifest','./install.html','./icon-180.png','./icon-192.png','./icon-512.png'];
 var BIG=['./彩票模拟试玩选号页.html','./彩票模拟试玩选号页_排列型.html','./组合型四彩种_销量实票开奖统一.html',
- './排列型三彩种_销量实票开奖统一.html','./issues.html','./auto.html','./model.html','./funcs.html','./data.js','./pack.js'];
+ './排列型三彩种_销量实票开奖统一.html','./issues.html','./auto.html','./model.html','./funcs.html','./data.js','./pack.js','./pick_data.js'];
 
 self.addEventListener('install',function(e){self.skipWaiting();
  e.waitUntil(caches.open(SHELL).then(function(c){return Promise.all(BOOT.map(function(u){return c.add(u).catch(function(){})}))}).catch(function(){}));});

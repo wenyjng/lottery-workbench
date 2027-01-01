@@ -8,8 +8,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#5b3fa8",
-  "background_color": "#f4f6fb",
+  "theme_color": "#1f63e8",
+  "background_color": "#f4f7fc",
   "categories": [
     "utilities",
     "entertainment"
@@ -43,7 +43,7 @@
     {
       "name": "组合型选号",
       "short_name": "选号",
-      "url": "./lottery.html?tab=pick",
+      "url": "./lottery.html?tab=combo",
       "icons": [
         {
           "src": "icon-192.png",

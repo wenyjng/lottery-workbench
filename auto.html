@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>每期自动联网录入</title>
+<!DOCTYPE html><html lang="zh-CN"><head><meta name="theme-color" content="#1f63e8"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>每期自动联网录入</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#1c2740;font:13px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:12px 12px 30px}
 h1{font-size:17px;color:#5b3fa8;margin:2px 0 4px}.sub{font-size:11px;color:#8590a4;margin-bottom:10px}
 .card{background:#fff;border:1px solid #e6eaf1;border-radius:13px;padding:11px 12px;margin:10px 0;box-shadow:0 1px 3px rgba(30,50,90,.04)}.card h2{font-size:14px;margin:0 0 7px;color:#2b3650}
@@ -17,7 +17,7 @@ table{width:100%;border-collapse:collapse;font-size:11px;display:block;overflow-
 <div class="card"><h2>口径与边界</h2><div class="mini">写入 <code>YB_LOT_ISSUES</code>（每期：销量 / 奖池 / 返奖率 / 各奖级中奖注数与单注实派奖金 / 应派金额）、<code>YB_RAND_DRAWS</code>（组合型开奖录入联动）、<code>YB_DAILY_DRAWS</code>（历史开奖每日录入联动）、<code>YB_LINK</code>。组合型与排列型各页打开／刷新／切彩种即自动读入并递增开奖版本。<br>官方联网通道已全部停用，改走<b>GitHub 每日更新开奖数据集</b>（jsDelivr / raw 带 CORS，浏览器可直连，含销量/奖池/各奖级）与 17500、中彩网、500 彩票网等公开源；主源优先、其余只补期号与缺失字段，内嵌本地快照离线保底，绝不编造未公告的期次。上游每日北京时间约 22:40 抓取，若上游快照时间早于今日开奖，则新期尚未发布。七乐彩 / 快乐8 公告只给固定奖合计与档数合计，逐档明细如实留空。<br>仍是定时快照不是长连接；仅用于模拟试玩与数据管理，不预测开奖号。</div></div>
 <script>
 (function(){var $=function(i){return document.getElementById(i)},E=(window.parent&&window.parent.YB_LOT_ENGINE)||window.YB_LOT_ENGINE;
- if(!E){try{var _x=new XMLHttpRequest();_x.open('GET','auto_engine.js',false);_x.send();(new Function(_x.responseText))();E=window.YB_LOT_ENGINE}catch(e){}}
+ if(!E){try{fetch('auto_engine.js',{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){if(t){(new Function(t))();E=window.YB_LOT_ENGINE;draw()}}).catch(function(){})}catch(e){}}
  function esc(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
  function I(x){return x==null||!isFinite(x)?'—':Number(x).toLocaleString('en-US')}
  function pc(x){return x==null||!isFinite(x)?'—':(x*100).toFixed(2)+'%'}
@@ -47,7 +47,7 @@ table{width:100%;border-collapse:collapse;font-size:11px;display:block;overflow-
   $('log').innerHTML=s.log.map(function(x){return '<div><span class="'+(x.type==='挡'?'warn':'')+'">['+esc(x.t)+'] '+esc(x.type)+'</span> '+esc(x.msg)+'</div>'}).join('')||'—';
  }
  $('run').onclick=function(){if(E){E.checkAll();setTimeout(draw,4200)}};
- window.addEventListener('yb-lot-auto',draw);window.addEventListener('storage',draw);window.addEventListener('message',function(e){if(e.data&&e.data.__ybAuto)draw()});setInterval(draw,15000);
+ window.addEventListener('yb-lot-auto',draw);window.addEventListener('storage',draw);window.addEventListener('message',function(e){if(e.data&&e.data.__ybAuto)draw()});var _sig='';setInterval(function(){if(!E)return;var s=E.state(),k=[s.ver,s.checks,s.at,s.net&&s.net.ms,s.log&&s.log.length].join('|');if(k!==_sig){_sig=k;draw()}},15000);
  draw();
 })();
 </script></body></html>

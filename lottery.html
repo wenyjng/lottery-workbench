@@ -130,12 +130,28 @@ html.shellmode #ybTip{display:block}
  var IN=(function(){try{return window.parent!==window||/tencent\.com|yuanbao/.test(location.host)}catch(e){return true}})();
  window.__IN_SHELL=IN;window.__DATA_DONE=0;window.__YB_QUIET_UNTIL=0;
  window.__YB_SLOW__=(function(){try{var c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;return !!(c&&(c.saveData||/^(slow-)?2g$/.test(c.effectiveType||'')))}catch(e){return false}})();
- /* SW 换版后自动刷一次，避免一直停在旧缓存画面 */
- try{var _had=navigator.serviceWorker&&navigator.serviceWorker.controller;
-  if(_had&&navigator.serviceWorker.addEventListener)navigator.serviceWorker.addEventListener('controllerchange',function(){
-   if(window.__YB_RELOADED)return;window.__YB_RELOADED=1;
-   try{if(sessionStorage.getItem('yb-sw-ver')==='v49')return;sessionStorage.setItem('yb-sw-ver','v49');location.reload()}catch(e){}
-  })}catch(e){}
+ /* 换版不再写死版本号：旧壳把 'v48' 写进 sessionStorage 后会把 controllerchange 直接挡掉，
+    于是新 SW 已接管、页面却永远停在旧 HTML。这里统一以线上 sw.js 的真实版本为准。 */
+ var MY_VER='v50';
+ var checkVer=function(){
+  try{fetch('./sw.js',{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){
+   var m=t.match(/Service Worker · (v\d+)/);if(!m)return;
+   var tag=document.getElementById('verPill');if(tag)tag.textContent=m[1];
+   if(m[1]===MY_VER||window.__YB_RELOADED)return;
+   window.__YB_RELOADED=1;
+   try{if(sessionStorage.getItem('yb-sw-ver')===m[1])return;
+    sessionStorage.setItem('yb-sw-ver',m[1])}catch(e){}
+   try{location.reload()}catch(e){}
+  }).catch(function(){})}catch(e){}
+ };
+ try{if(navigator.serviceWorker&&navigator.serviceWorker.addEventListener){
+  navigator.serviceWorker.addEventListener('message',function(e){
+   var v=e.data&&e.data.YB_SW_VER;if(!v)return;
+   var tag=document.getElementById('verPill');if(tag)tag.textContent=v;
+   if(v!==MY_VER)checkVer();
+  });
+  navigator.serviceWorker.addEventListener('controllerchange',checkVer);
+ }}catch(e){}
  function inject(src,cb){var s=document.createElement('script');s.src=src;s.async=true;
   s.onload=cb;s.onerror=function(){cb()};document.head.appendChild(s)}
  function go(){if(window.__DATA_DONE)return;window.__DATA_DONE=1;
@@ -147,10 +163,14 @@ html.shellmode #ybTip{display:block}
   if(t){window.__PENDING_K=t.getAttribute('data-k');window.__YB_QUIET_UNTIL=Date.now()+25000}},{capture:true,passive:true});
  if(location.protocol==='https:'||/^localhost$|^127\.0\.0\.1$/.test(location.hostname)){
   setTimeout(function(){try{
-   navigator.serviceWorker.register('./sw.js').then(function(reg){
+   navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(function(reg){
     /* Navigation Preload：SW 冷启动时浏览器并发发请求，缓存未命中直接复用，少一次往返 */
     try{if(reg.navigationPreload&&reg.navigationPreload.enable)reg.navigationPreload.enable()}catch(e){}
-   }).catch(function(){})}catch(e){}},60)}
+    /* 主动查更新，不等浏览器默认的长周期检查 */
+    try{reg.update()}catch(e){}
+   }).catch(function(){});
+   setTimeout(checkVer,1200);
+  }catch(e){}},60)}
  /* just-in-time 预取：手指按下到 click 约 90ms 白赚，只取 HTML 不执行 JS；
     视口内高价值页签在空闲时补一次，慢网/省流自动跳过（quicklink / instant.page 思路）。 */
  (function(){
@@ -420,7 +440,7 @@ body{margin:0;background:#f4f6fb;color:#1c2740;font:13.5px/1.6 -apple-system,Bli
 }catch(e){}})();
 </script>
 
-<div class="appbar"><div class="logo"><img src="icon-180.png" alt="数字彩票专门图标"></div><div class="tt"><b>数字彩票</b><span id="sub">组合型 · 排列型 · 实票 · 每期开奖 · 独立模型</span><em style="font:600 10px/1 sans-serif;color:#fff;background:rgba(255,255,255,.22);padding:3px 6px;border-radius:8px;margin-left:6px;flex:none">v49</em></div>
+<div class="appbar"><div class="logo"><img src="icon-180.png" alt="数字彩票专门图标"></div><div class="tt"><b>数字彩票</b><span id="sub">组合型 · 排列型 · 实票 · 每期开奖 · 独立模型</span><em style="font:600 10px/1 sans-serif;color:#fff;background:rgba(255,255,255,.22);padding:3px 6px;border-radius:8px;margin-left:6px;flex:none" id="verPill">v50</em></div>
  <button class="gb" id="btnAuto" title="自动录入">🔄</button><button class="gb" id="btnIssues" title="每期开奖详情">📊</button><button class="gb" id="btnModel" title="独立模型">🧠</button><button class="gb" id="btnIcon" title="专门图标与安装到桌面">📲</button></div>
 <div class="tabs" id="tabs"></div>
 <div class="wrap" id="home">

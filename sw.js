@@ -1,8 +1,8 @@
-/* 数字彩票工作台 Service Worker · v49
+/* 数字彩票工作台 Service Worker · v50
    本地优先（local-first）：壳命中缓存即渲染，后台一致性由显式版本换壳 + HEAD 比对补；
    Navigation Preload 让 SW 冷启动时浏览器并发发请求，缓存未命中直接复用，少一次往返；
    大文件跨版本复用，按彩种分片后启动只解析当前彩种那一份。 */
-var SHELL='yb-lot-shell-v49';
+var SHELL='yb-lot-shell-v50';
 var ASSET='yb-lot-assets-v1';
 var BOOT=['./','./index.html','./lottery.html','./manifest.webmanifest','./install.html','./icon-180.png','./icon-192.png','./icon-512.png'];
 var BIG=['./彩票模拟试玩选号页.html','./彩票模拟试玩选号页_排列型.html','./组合型四彩种_销量实票开奖统一.html',
@@ -10,7 +10,7 @@ var BIG=['./彩票模拟试玩选号页.html','./彩票模拟试玩选号页_排
  './pick_data.js','./pick_data_full.js','./pick_d_dlt.js','./pick_d_ssq.js','./pick_d_qlc.js','./pick_d_kl8.js'];
 
 self.addEventListener('install',function(e){self.skipWaiting();
- e.waitUntil(caches.open(SHELL).then(function(c){return Promise.all(BOOT.map(function(u){return c.add(u).catch(function(){})}))}).catch(function(){}));});
+ e.waitUntil(caches.open(SHELL).then(function(c){return Promise.all(BOOT.map(function(u){return c.add(new Request(u,{cache:'no-store'})).catch(function(){})}))}).catch(function(){}));});
 self.addEventListener('activate',function(e){e.waitUntil(
  /* SW 冷启动不再独占首屏：浏览器在 SW 启动同时并发请求 */
  (function(){try{if(self.registration.navigationPreload)return self.registration.navigationPreload.enable()}catch(_){}
@@ -20,7 +20,21 @@ self.addEventListener('activate',function(e){e.waitUntil(
  }).then(function(){return caches.open(ASSET)}).then(function(c){
   /* 精准失效：改过的文件必须重拉，其余大文件继续复用（修掉「推了新版永远拿旧文件」） */
   return Promise.all(['./彩票模拟试玩选号页.html','./pick_data.js'].map(function(u){return c.delete(u).catch(function(){})}))
- }).then(function(){return self.clients.claim()}))});
+ }).then(function(){return self.clients.claim()}).then(function(){
+  /* 关键：旧壳里的 controllerchange 被写死的 sessionStorage 版本标记挡住不 reload，
+     导致新 SW 已接管、页面却永远停在旧 HTML。这里由 SW 侧主动导航一次（仅换版时发生一次）。 */
+  return self.clients.matchAll({type:'window',includeUncontrolled:true}).then(function(cs){
+   return Promise.all(cs.map(function(cl){
+    try{cl.postMessage({YB_SW_VER:'v50'})}catch(e){}
+    try{
+     var u=new URL(cl.url);
+     if(u.origin===self.location.origin&&!/[?&]yb-no-nav/.test(u.search)&&cl.navigate)
+       return cl.navigate(cl.url).catch(function(){});
+    }catch(e){}
+    return Promise.resolve()
+   }))
+  })
+ }).catch(function(){}))});
 
 function isBig(u){var p=u.pathname;
  if(!/\.(html|js)$/.test(p))return false;
@@ -47,6 +61,8 @@ self.addEventListener('fetch',function(e){var r=e.request,u=new URL(r.url);
   if(hit)return hit;
   var net=(pre?pre.then(function(x){return x||fetch(r)}):fetch(r))
    .then(function(res){if(res&&res.ok){var cp=res.clone();c.put(r,cp).catch(function(){})}return res}).catch(function(){});
+  /* 无 waitUntil 时 respondWith 之后 SW 可能被终止，后台更新被丢弃＝缓存永不刷新 */
+  try{e.waitUntil(net)}catch(_){}
   return net.then(function(res){return res||fallback(r)})
  })}));
 });

@@ -194,19 +194,22 @@ html.shellmode #ybTip{display:block}
   var r=window.requestIdleCallback||function(cb){return setTimeout(cb,300)};
   r(function(){
    if(slow||document.hidden)return;
-   /* v53：只补 1 个轻量页；combo/arr 各 1MB+，交给 touchstart 按真实意图预取 */
-   var light=['funcs','issues','auto'];
-   for(var i=0;i<light.length;i++){if(MAP[light[i]]&&!seen[light[i]]){prefetch(light[i]);break}}
+   /* v54：恢复补 3 个，但限定轻量页；combo/arr 各 1MB+ 交给 touchstart 按真实意图预取 */
+   var light=['funcs','issues','auto','model','uni','tkarr'],n=0;
+   for(var i=0;i<light.length&&n<3;i++){var k=light[i];
+    if(MAP[k]&&!seen[k]){prefetch(k);n++}}
   },{timeout:4000});
  })();
  /* v45：引擎/UI 秒起，绝不等 5MB 台账；全量数据只在闲时或用户要时补 */
  function start(){
   ready();
   var r=window.requestIdleCallback||function(cb){return setTimeout(cb,300)};
+  /* v54：非选号页依赖 5MB 台账/pack.js，v53 一刀切延后到 38s 让它们「打开没数据=卡」。
+     改为页面要就立刻注入，只把 pack.js 与 data.js 错开 400ms 避免同帧双长任务。 */
   var fire=function(){if(window.__ENGINE_FIRED)return;window.__ENGINE_FIRED=1;
-   r(function(){inject('data.js',function(){
+   inject('data.js',function(){
     try{window.dispatchEvent(new Event('yb-data-ready'))}catch(e){}
-    if(IN)setTimeout(function(){r(function(){inject('pack.js',function(){})},{timeout:6000})},6000)})},{timeout:5000})};
+    if(IN)setTimeout(function(){inject('pack.js',function(){})},400)})};
   window.addEventListener('yb-need-engine',fire,{once:true});
   window.addEventListener('yb-balls-visible',function(){if(window.__YB_SLOW__)return;
    setTimeout(function(){r(fire,{timeout:4000})},window.__YB_SLOW__?60000:26000)},{once:true});
@@ -891,10 +894,13 @@ var SHELL=(function(){try{return window.parent!==window}catch(e){return true}})(
 (function(){var last=Date.now(),fired=0;
  document.addEventListener('click',function(){last=Date.now()},{capture:true,passive:true});
  document.addEventListener('touchstart',function(){last=Date.now()},{capture:true,passive:true});
- var kick=function(ms){setTimeout(function(){
-  if(fired||quiet()||document.hidden||Date.now()-last<6000)return;
-  fired=1;checkAll()},ms)};
+ var kick=function(ms,force){setTimeout(function(){
+  if(fired||document.hidden)return;
+  if(!force&&(quiet()||Date.now()-last<6000))return;
+  fired=1;if(force)window.__YB_QUIET_UNTIL=0;checkAll()},ms)};
  kick(SHELL?9000:8000);
+ /* 用户进入任一数据页：立刻联网校对一次，不受首屏静置与静默期约束 */
+ window.addEventListener('yb-page-data',function(){kick(120,1)},{once:true});
  window.addEventListener('yb-build-done',function(){kick(2500)},{once:true});
 })();
 ST.net={checked:0,total:ALL_FEEDS.length,sources:ALL_FEEDS.length,ok:0,altOk:0,mainOk:0,add:0,ms:0,at:now(),upAt:''};save();
@@ -1413,9 +1419,10 @@ function revealFrame(f){if(!f)return;
   if(f.id==='frame'){f.style.visibility='visible';skeleton(0)}};
  f.addEventListener('load',done,{once:true});
  /* DOM 内容齐了就提前揭示，不必等 iframe load 的全部子资源 */
- var tries=0,probe=setInterval(function(){if(f.dataset.ready==='1'){clearInterval(probe);return}
+ var tries=0,IV=(f.dataset.k==='combo'||f.dataset.k==='arr')?60:120,
+  probe=setInterval(function(){if(f.dataset.ready==='1'){clearInterval(probe);return}
   var d=null;try{d=f.contentDocument}catch(e){}
-  if(!d){if(++tries>100)clearInterval(probe);return}
+  if(!d){if(++tries>(IV===60?200:100))clearInterval(probe);return}
   if(f.dataset.k==='combo'&&d.querySelectorAll('#zones .ball').length>=8){clearInterval(probe);done();
    try{window.dispatchEvent(new Event('yb-balls-visible'));
     setTimeout(function(){try{f.contentWindow.postMessage('YB_LATE_GO','*')}catch(e){}},600);
@@ -1423,7 +1430,7 @@ function revealFrame(f){if(!f)return;
    return}
   var EXP={combo:15,arr:13,uni:4,tkarr:4,issues:5,auto:5,model:11,funcs:3},nc=EXP[f.dataset.k]||5;
   if(d.querySelectorAll('.card').length>=nc){clearInterval(probe);done();return}
-  if(++tries>100)clearInterval(probe)},120);
+  if(++tries>(IV===60?200:100))clearInterval(probe)},IV);
  /* 旧版 1.2s 强制揭示是「点选号页直接白屏」的元凶：iframe 还在下载 1.3MB，
     空白文档被提前显示。骨架现在一直盖到 load/球阵出现；12s 才给可操作提示，且绝不揭示空白帧。 */
  setTimeout(function(){if(f.dataset.ready==='1'||!f.isConnected)return;
@@ -1436,9 +1443,14 @@ function revealFrame(f){if(!f)return;
 function hideFrame(f){if(!f)return;f.id='frame_'+(f.dataset.k||'x');
  f.style.visibility='hidden';f.style.zIndex='0';f.setAttribute('inert','')}
 function go(k){var p=fmap[k];if(!p||k===cur&&cur!=='home'){if(p)tabs();return}
- if(!window.__DATA_DONE&&/^(issues|auto|model|uni|tkarr)$/.test(k))try{window.dispatchEvent(new Event('yb-need-engine'))}catch(e){}
+ var HEAVY=/^(combo|arr)$/.test(k),DATAPAGE=!!(p&&p.f);
+ if(DATAPAGE&&!HEAVY){try{window.dispatchEvent(new Event('yb-need-engine'))}catch(e){}}
  var old=cur;cur=k;tabs();dock();
- if(k!=='home')window.__YB_QUIET_UNTIL=Date.now()+25000;
+ /* v54：25s 静默期本为选号页解析大 DOM 设计，套到所有页面会把 checkAll/offline 全挡住，
+    其他页因此「打开一直空转」。只保留重页，数据页反而立即解除并补一次联网。 */
+ if(HEAVY)window.__YB_QUIET_UNTIL=Date.now()+25000;
+ else{window.__YB_QUIET_UNTIL=0;
+  if(DATAPAGE)try{window.dispatchEvent(new Event('yb-page-data'))}catch(e){}}
  if(IN_SHELL&&k!=='home'){$('home').classList.add('hide');$('pool').style.cssText='';skeleton(0);direct(k);return}
  var prev=document.getElementById('frame');if(prev){prev.dataset.k=old;hideFrame(prev)}
  if(k==='home'){skeleton(0);clearTimeout(CHK);clearDirect();$('home').classList.remove('hide');$('pool').style.cssText='visibility:hidden;height:0;overflow:hidden';home();return}

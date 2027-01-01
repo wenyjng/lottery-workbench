@@ -1,8 +1,8 @@
-/* 数字彩票工作台 Service Worker · v50
+/* 数字彩票工作台 Service Worker · v51
    本地优先（local-first）：壳命中缓存即渲染，后台一致性由显式版本换壳 + HEAD 比对补；
    Navigation Preload 让 SW 冷启动时浏览器并发发请求，缓存未命中直接复用，少一次往返；
    大文件跨版本复用，按彩种分片后启动只解析当前彩种那一份。 */
-var SHELL='yb-lot-shell-v50';
+var SHELL='yb-lot-shell-v51';
 var ASSET='yb-lot-assets-v1';
 var BOOT=['./','./index.html','./lottery.html','./manifest.webmanifest','./install.html','./version.txt','./icon-180.png','./icon-192.png','./icon-512.png'];
 var BIG=['./彩票模拟试玩选号页.html','./彩票模拟试玩选号页_排列型.html','./组合型四彩种_销量实票开奖统一.html',
@@ -25,7 +25,7 @@ self.addEventListener('activate',function(e){e.waitUntil(
      导致新 SW 已接管、页面却永远停在旧 HTML。这里由 SW 侧主动导航一次（仅换版时发生一次）。 */
   return self.clients.matchAll({type:'window',includeUncontrolled:true}).then(function(cs){
    return Promise.all(cs.map(function(cl){
-    try{cl.postMessage({YB_SW_VER:'v50'})}catch(e){}
+    try{cl.postMessage({YB_SW_VER:'v51'})}catch(e){}
     try{
      var u=new URL(cl.url);
      if(u.origin===self.location.origin&&!/[?&]yb-no-nav/.test(u.search)&&cl.navigate)
@@ -55,8 +55,23 @@ self.addEventListener('fetch',function(e){var r=e.request,u=new URL(r.url);
   })}));
   return;
  }
- /* 小壳：缓存优先；未命中才消费 navigation preload 的并发响应，避免每次开都等网络 */
  var pre=e.preloadResponse;
+ /* 根治「推了新版手机永远停旧壳」：HTML 导航走 NetworkFirst（1.2s 超时回退缓存），
+    浏览器并发的 navigation preload 已把网络等待摊薄；缓存仍后台落盘供离线用。 */
+ if(r.mode==='navigate'){
+  e.respondWith(caches.open(SHELL).then(function(c){
+   var net=(pre?pre.then(function(x){return x||fetch(r)}):fetch(r))
+    .then(function(res){if(res&&res.ok){var cp=res.clone();c.put(r,cp).catch(function(){})}return res}).catch(function(){});
+   try{e.waitUntil(net)}catch(_){}
+   var t=new Promise(function(res){setTimeout(function(){res(null)},1200)});
+   return Promise.race([net,t]).then(function(res){
+    if(res)return res;
+    return c.match(r).then(function(h){return h||fallback(r)})
+   })
+  }));
+  return;
+ }
+ /* 其余小壳资源：缓存优先 + 后台校验落盘 */
  e.respondWith(caches.open(SHELL).then(function(c){return c.match(r).then(function(hit){
   if(hit)return hit;
   var net=(pre?pre.then(function(x){return x||fetch(r)}):fetch(r))

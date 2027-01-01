@@ -132,7 +132,7 @@ html.shellmode #ybTip{display:block}
  window.__YB_SLOW__=(function(){try{var c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;return !!(c&&(c.saveData||/^(slow-)?2g$/.test(c.effectiveType||'')))}catch(e){return false}})();
  /* 换版不再写死版本号：旧壳把 'v48' 写进 sessionStorage 后会把 controllerchange 直接挡掉，
     于是新 SW 已接管、页面却永远停在旧 HTML。这里统一以线上 sw.js 的真实版本为准。 */
- var MY_VER='v50';
+ var MY_VER='v51';
  var checkVer=function(){
   try{fetch('./sw.js',{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){
    var m=t.match(/Service Worker · (v\d+)/);if(!m)return;
@@ -440,7 +440,7 @@ body{margin:0;background:#f4f6fb;color:#1c2740;font:13.5px/1.6 -apple-system,Bli
 }catch(e){}})();
 </script>
 
-<div class="appbar"><div class="logo"><img src="icon-180.png" alt="数字彩票专门图标"></div><div class="tt"><b>数字彩票</b><span id="sub">组合型 · 排列型 · 实票 · 每期开奖 · 独立模型</span><em style="font:600 10px/1 sans-serif;color:#fff;background:rgba(255,255,255,.22);padding:3px 6px;border-radius:8px;margin-left:6px;flex:none" id="verPill">v50</em></div>
+<div class="appbar"><div class="logo"><img src="icon-180.png" alt="数字彩票专门图标"></div><div class="tt"><b>数字彩票</b><span id="sub">组合型 · 排列型 · 实票 · 每期开奖 · 独立模型</span><em style="font:600 10px/1 sans-serif;color:#fff;background:rgba(255,255,255,.22);padding:3px 6px;border-radius:8px;margin-left:6px;flex:none" id="verPill">v51</em></div>
  <button class="gb" id="btnAuto" title="自动录入">🔄</button><button class="gb" id="btnIssues" title="每期开奖详情">📊</button><button class="gb" id="btnModel" title="独立模型">🧠</button><button class="gb" id="btnIcon" title="专门图标与安装到桌面">📲</button></div>
 <div class="tabs" id="tabs"></div>
 <div class="wrap" id="home">

@@ -1,8 +1,8 @@
-/* 数字彩票工作台 Service Worker · v51
+/* 数字彩票工作台 Service Worker · v52
    本地优先（local-first）：壳命中缓存即渲染，后台一致性由显式版本换壳 + HEAD 比对补；
    Navigation Preload 让 SW 冷启动时浏览器并发发请求，缓存未命中直接复用，少一次往返；
    大文件跨版本复用，按彩种分片后启动只解析当前彩种那一份。 */
-var SHELL='yb-lot-shell-v51';
+var SHELL='yb-lot-shell-v52';
 var ASSET='yb-lot-assets-v1';
 var BOOT=['./','./index.html','./lottery.html','./manifest.webmanifest','./install.html','./version.txt','./icon-180.png','./icon-192.png','./icon-512.png'];
 var BIG=['./彩票模拟试玩选号页.html','./彩票模拟试玩选号页_排列型.html','./组合型四彩种_销量实票开奖统一.html',
@@ -19,13 +19,22 @@ self.addEventListener('activate',function(e){e.waitUntil(
   return Promise.all(ks.filter(function(k){return k.indexOf('yb-lot-shell-')===0&&k!==SHELL}).map(function(k){return caches.delete(k)}))
  }).then(function(){return caches.open(ASSET)}).then(function(c){
   /* 精准失效：改过的文件必须重拉，其余大文件继续复用（修掉「推了新版永远拿旧文件」） */
-  return Promise.all(['./彩票模拟试玩选号页.html','./pick_data.js'].map(function(u){return c.delete(u).catch(function(){})}))
+  /* 不删缓存：删掉后首次点选号页必须走网络，慢网下就是白屏。
+     改为 activate 后空闲后台 no-store 覆盖，缓存里始终留一份可用。 */
+  setTimeout(function(){
+   var WARM=['./彩票模拟试玩选号页.html','./pick_data.js','./pick_d_dlt.js','./pick_d_ssq.js'];
+   caches.open(ASSET).then(function(a){
+    return WARM.reduce(function(ch,u){return ch.then(function(){return fetch(u,{cache:'no-store'})
+     .then(function(r){if(r&&r.ok)return a.put(u,r)}).catch(function(){})})},Promise.resolve())
+   }).catch(function(){})
+  },1800);
+  return Promise.resolve()
  }).then(function(){return self.clients.claim()}).then(function(){
   /* 关键：旧壳里的 controllerchange 被写死的 sessionStorage 版本标记挡住不 reload，
      导致新 SW 已接管、页面却永远停在旧 HTML。这里由 SW 侧主动导航一次（仅换版时发生一次）。 */
   return self.clients.matchAll({type:'window',includeUncontrolled:true}).then(function(cs){
    return Promise.all(cs.map(function(cl){
-    try{cl.postMessage({YB_SW_VER:'v51'})}catch(e){}
+    try{cl.postMessage({YB_SW_VER:'v52'})}catch(e){}
     try{
      var u=new URL(cl.url);
      if(u.origin===self.location.origin&&!/[?&]yb-no-nav/.test(u.search)&&cl.navigate)

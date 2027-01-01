@@ -134,7 +134,7 @@ html.shellmode #ybTip{display:block}
  try{var _had=navigator.serviceWorker&&navigator.serviceWorker.controller;
   if(_had&&navigator.serviceWorker.addEventListener)navigator.serviceWorker.addEventListener('controllerchange',function(){
    if(window.__YB_RELOADED)return;window.__YB_RELOADED=1;
-   try{if(sessionStorage.getItem('yb-sw-ver')==='v48')return;sessionStorage.setItem('yb-sw-ver','v48');location.reload()}catch(e){}
+   try{if(sessionStorage.getItem('yb-sw-ver')==='v49')return;sessionStorage.setItem('yb-sw-ver','v49');location.reload()}catch(e){}
   })}catch(e){}
  function inject(src,cb){var s=document.createElement('script');s.src=src;s.async=true;
   s.onload=cb;s.onerror=function(){cb()};document.head.appendChild(s)}
@@ -146,7 +146,39 @@ html.shellmode #ybTip{display:block}
   if(window.__DATA_DONE)return;var t=e.target&&e.target.closest?e.target.closest('[data-k]'):null;
   if(t){window.__PENDING_K=t.getAttribute('data-k');window.__YB_QUIET_UNTIL=Date.now()+25000}},{capture:true,passive:true});
  if(location.protocol==='https:'||/^localhost$|^127\.0\.0\.1$/.test(location.hostname)){
-  setTimeout(function(){try{navigator.serviceWorker.register('./sw.js')}catch(e){}},60)}
+  setTimeout(function(){try{
+   navigator.serviceWorker.register('./sw.js').then(function(reg){
+    /* Navigation Preload：SW 冷启动时浏览器并发发请求，缓存未命中直接复用，少一次往返 */
+    try{if(reg.navigationPreload&&reg.navigationPreload.enable)reg.navigationPreload.enable()}catch(e){}
+   }).catch(function(){})}catch(e){}},60)}
+ /* just-in-time 预取：手指按下到 click 约 90ms 白赚，只取 HTML 不执行 JS；
+    视口内高价值页签在空闲时补一次，慢网/省流自动跳过（quicklink / instant.page 思路）。 */
+ (function(){
+  var MAP={combo:'彩票模拟试玩选号页.html',arr:'彩票模拟试玩选号页_排列型.html',
+   uni:'组合型四彩种_销量实票开奖统一.html',tkarr:'排列型三彩种_销量实票开奖统一.html',
+   issues:'issues.html',auto:'auto.html',model:'model.html',funcs:'funcs.html'};
+  var seen={},slow=window.__YB_SLOW__;
+  function prefetch(k){
+   var u=MAP[k];if(!u||seen[k])return;seen[k]=1;
+   try{var l=document.createElement('link');l.rel='prefetch';l.setAttribute('as','document');
+    l.href=encodeURI(u);document.head.appendChild(l)}catch(e){}
+  }
+  document.addEventListener('touchstart',function(e){
+   var t=e.target&&e.target.closest?e.target.closest('[data-k]'):null;
+   if(t)prefetch(t.getAttribute('data-k'));
+  },{capture:true,passive:true});
+  document.addEventListener('mouseover',function(e){
+   var t=e.target&&e.target.closest?e.target.closest('[data-k]'):null;
+   if(t)setTimeout(function(){prefetch(t.getAttribute('data-k'))},65);
+  },{capture:true,passive:true});
+  var r=window.requestIdleCallback||function(cb){return setTimeout(cb,300)};
+  r(function(){
+   if(slow||document.hidden)return;
+   var bs=document.querySelectorAll('[data-k]'),n=0;
+   for(var i=0;i<bs.length&&n<3;i++){var k=bs[i].getAttribute('data-k');
+    if(MAP[k]&&!seen[k]){prefetch(k);n++}}
+  },{timeout:4000});
+ })();
  /* v45：引擎/UI 秒起，绝不等 5MB 台账；全量数据只在闲时或用户要时补 */
  function start(){
   ready();
@@ -388,7 +420,7 @@ body{margin:0;background:#f4f6fb;color:#1c2740;font:13.5px/1.6 -apple-system,Bli
 }catch(e){}})();
 </script>
 
-<div class="appbar"><div class="logo"><img src="icon-180.png" alt="数字彩票专门图标"></div><div class="tt"><b>数字彩票</b><span id="sub">组合型 · 排列型 · 实票 · 每期开奖 · 独立模型</span><em style="font:600 10px/1 sans-serif;color:#fff;background:rgba(255,255,255,.22);padding:3px 6px;border-radius:8px;margin-left:6px;flex:none">v48</em></div>
+<div class="appbar"><div class="logo"><img src="icon-180.png" alt="数字彩票专门图标"></div><div class="tt"><b>数字彩票</b><span id="sub">组合型 · 排列型 · 实票 · 每期开奖 · 独立模型</span><em style="font:600 10px/1 sans-serif;color:#fff;background:rgba(255,255,255,.22);padding:3px 6px;border-radius:8px;margin-left:6px;flex:none">v49</em></div>
  <button class="gb" id="btnAuto" title="自动录入">🔄</button><button class="gb" id="btnIssues" title="每期开奖详情">📊</button><button class="gb" id="btnModel" title="独立模型">🧠</button><button class="gb" id="btnIcon" title="专门图标与安装到桌面">📲</button></div>
 <div class="tabs" id="tabs"></div>
 <div class="wrap" id="home">
@@ -424,6 +456,17 @@ window.YB_BOOT_SUM={"ver":1,"at":"2026/12/31 09:38:14","checks":0,"lot":{"dlt":{
  var dk=document.getElementById('dock');
  if(dk)dk.innerHTML=D.map(function(x){return '<div data-k="'+x[0]+'"'+(x[0]==='home'?' class="on"':'')+'><b>'+x[1]+'</b>'+x[2]+'</div>'}).join('');
 })();
+</script>
+<script>/* 本地优先（GitHub Issues 同款 local-first + stale-while-revalidate）：
+   先用上次会话渲染出的首页状态覆盖静态快照，引擎就绪后自动后台校对，不必等网络。 */
+(function(){try{
+ var raw=sessionStorage.getItem('yb-home-cache');if(!raw)return;
+ var d=JSON.parse(raw);if(!d||Date.now()-d.t>12*3600e3)return;
+ var set=function(id,h){var e=document.getElementById(id);if(e&&h)e.innerHTML=h};
+ var vt=document.getElementById('verTag');if(vt&&d.ver)vt.textContent=d.ver;
+ set('kv',d.kv);set('status',d.status);set('ents',d.ents);
+ var fn=document.getElementById('fileNote');if(fn&&d.file)fn.textContent=d.file;
+}catch(e){}})();
 </script>
 <script>window.__BOOT=function(){/* ===== 彩票工作台 · 每期自动联网更新录入引擎 v2 =====
    打开即录入（内嵌快照 + 本机已存联网成果）→ 约 1.5 秒后并行查「同源实时快照 / 福彩官网 / 体彩官网 / 公共只读 CORS 镜像」
@@ -1407,6 +1450,10 @@ function home(){var E=window.YB_LOT_ENGINE;if(!E)return;var s=E.state(),l=s.lot|
  var ents=[{k:'combo',i:'🎯',n:'组合型选号',s:'自选/杀号/实票重合度'},{k:'tkarr',i:'🎟',n:'实票录入',s:'排列型销量/实票/开奖统一页'},{k:'issues',i:'📊',n:'每期开奖详情',s:'销量/奖池/奖级实派'},{k:'auto',i:'🔄',n:'自动联网录入',s:'每期台账与日志'},{k:'model',i:'🧠',n:'独立分析模型',s:'走势图落点/历史回测'},{k:'uni',i:'🗂',n:'组合型统一页',s:'销量/实票/开奖录入'},{k:'arr',i:'🔢',n:'排列型选号',s:'排列三/3D/排列五'}];
  if($('ents').dataset.built!=='1'){$('ents').innerHTML=ents.map(function(x){return '<div class="ent" data-k="'+x.k+'"><i>'+x.i+'</i><div><b>'+x.n+'</b><span>'+x.s+'</span></div><em>›</em></div>'}).join('');$('ents').dataset.built='1'}
  $('fileNote').textContent=PAGES.length+' 个页面已内置：'+PAGES.filter(function(p){return p.f}).map(function(p){return p.n.replace(/^\S+\s/,'')}).join(' / ');
+ /* 存一份最近一次真实状态，下次打开先回填再后台校对，消除「每次开都要等启动」 */
+ try{sessionStorage.setItem('yb-home-cache',JSON.stringify({t:Date.now(),
+  ver:$('verTag').textContent,kv:$('kv').innerHTML,status:$('status').innerHTML,
+  ents:$('ents').innerHTML,file:$('fileNote').textContent}))}catch(e){}
 }
 document.addEventListener('click',function(e){var t=e.target.closest?e.target.closest('[data-k]'):null;if(t)go(t.getAttribute('data-k'))});
 $('btnAuto').onclick=function(){go('auto')};$('btnIssues').onclick=function(){go('issues')};$('btnModel').onclick=function(){go('model')};

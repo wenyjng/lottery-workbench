@@ -3,9 +3,14 @@
 组合型 / 排列型完整工作台，静态文件原样放在根目录，`index.html` 跳 `lottery.html`。
 
 ## 自动部署通道
-- 平台：Netlify，从 `wenyjng/lottery-workbench` 的 `main` 分支导入
+- 主通道：Netlify，从 `wenyjng/lottery-workbench` 的 `main` 分支导入
 - `netlify.toml`：**Build command 留空**、`publish = "."`，文件配置优先于后台设置
-- 每次 push 到 `main` 自动发布，无需重传 zip、无需点 Publish
+- 备用通道：**GitHub Pages**（无额度限制、push 即发布）
+  - 仓库 `Settings → Pages → Build and deployment → Deploy from a branch → main / (root) → Save`
+  - 地址 `https://wenyjng.github.io/lottery-workbench/`
+  - 全站资源均为相对路径、`sw.js` 用 `./sw.js` 注册、manifest `start_url`/`scope` 为相对值，子路径可直接使用
+  - `.nojekyll` 避免 Jekyll 处理静态文件
+- 每次 push 到 `main` 两条通道各自自动发布，无需重传 zip、无需点 Publish
 
 ## 联网实时更新（运行层）
 - `auto.html`：打开即读内嵌本地快照 → 并行查 GitHub 每日更新开奖数据集（jsDelivr/raw 带 CORS）+ 公开源

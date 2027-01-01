@@ -128,13 +128,13 @@ html.shellmode #ybTip{display:block}
 /* 首屏不等数据：HTML 壳立即渲染，大体积数据脚本异步注入后再启动逻辑 */
 (function(){
  var IN=(function(){try{return window.parent!==window||/tencent\.com|yuanbao/.test(location.host)}catch(e){return true}})();
- window.__IN_SHELL=IN;window.__DATA_DONE=0;
+ window.__IN_SHELL=IN;window.__DATA_DONE=0;window.__YB_QUIET_UNTIL=0;
  window.__YB_SLOW__=(function(){try{var c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;return !!(c&&(c.saveData||/^(slow-)?2g$/.test(c.effectiveType||'')))}catch(e){return false}})();
  /* SW 换版后自动刷一次，避免一直停在旧缓存画面 */
  try{var _had=navigator.serviceWorker&&navigator.serviceWorker.controller;
   if(_had&&navigator.serviceWorker.addEventListener)navigator.serviceWorker.addEventListener('controllerchange',function(){
    if(window.__YB_RELOADED)return;window.__YB_RELOADED=1;
-   try{if(sessionStorage.getItem('yb-sw-ver')==='v45')return;sessionStorage.setItem('yb-sw-ver','v45');location.reload()}catch(e){}
+   try{if(sessionStorage.getItem('yb-sw-ver')==='v46')return;sessionStorage.setItem('yb-sw-ver','v46');location.reload()}catch(e){}
   })}catch(e){}
  function inject(src,cb){var s=document.createElement('script');s.src=src;s.async=true;
   s.onload=cb;s.onerror=function(){cb()};document.head.appendChild(s)}
@@ -144,7 +144,7 @@ html.shellmode #ybTip{display:block}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go,{once:true});else go()}
  document.addEventListener('click',function(e){
   if(window.__DATA_DONE)return;var t=e.target&&e.target.closest?e.target.closest('[data-k]'):null;
-  if(t)window.__PENDING_K=t.getAttribute('data-k')},{capture:true,passive:true});
+  if(t){window.__PENDING_K=t.getAttribute('data-k');window.__YB_QUIET_UNTIL=Date.now()+25000}},{capture:true,passive:true});
  if(location.protocol==='https:'||/^localhost$|^127\.0\.0\.1$/.test(location.hostname)){
   setTimeout(function(){try{navigator.serviceWorker.register('./sw.js')}catch(e){}},60)}
  /* v45：引擎/UI 秒起，绝不等 5MB 台账；全量数据只在闲时或用户要时补 */
@@ -157,9 +157,9 @@ html.shellmode #ybTip{display:block}
     if(IN)inject('pack.js',function(){})})};
   window.addEventListener('yb-need-engine',fire,{once:true});
   window.addEventListener('yb-balls-visible',function(){if(window.__YB_SLOW__)return;
-   setTimeout(function(){r(fire,{timeout:4000})},3000)},{once:true});
+   setTimeout(function(){r(fire,{timeout:4000})},window.__YB_SLOW__?60000:26000)},{once:true});
   /* 闲时才补，不抢首屏与联网快照带宽 */
-  setTimeout(function(){r(fire,{timeout:6000})},window.__YB_SLOW__?60000:9000);
+  setTimeout(function(){r(fire,{timeout:6000})},window.__YB_SLOW__?60000:28000);
  }
  function afterPaint(){requestAnimationFrame(function(){setTimeout(start,24)})}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',afterPaint,{once:true});
@@ -669,14 +669,26 @@ function rowsOf(k){
  return out;
 }
 function rows(k){if(!CACHE[k])CACHE[k]=rowsOf(k);return CACHE[k]}
+var _offT=0,_offLast=0;
+function offline(){
+ if(quiet()){if(!_offT)_offT=setTimeout(function(){_offT=0;offline()},3000);return 0}
+ var t=Date.now();
+ if(t-_offLast<1500){if(!_offT)_offT=setTimeout(function(){_offT=0;offline()},1500);return 0}
+ _offLast=t;return offlineNow();
+}
 function sig(){var a=[D.asof||'',(D.detail&&D.detail.asof)||'',LIVE.__v||''];
  LOTS.forEach(function(o){var r=rows(o.k)[0];a.push(o.k+':'+(r?r.i+'|'+r.no+'|'+r.sales+'|'+r.pool:''))});return a.join('~')}
+/* v46：交互静默期。用户点开重页后 25s 内，后台全量重算/35路联网一律让路 */
+function quiet(){return Date.now()<(window.__YB_QUIET_UNTIL||0)}
 var ST=L(K,{ver:0,at:'',sig:'',runs:0,checks:0,watch:'',log:[],lot:{},busy:0,srcState:[],liveAt:'',liveN:0});
-function save(){S(K,{ver:ST.ver,at:ST.at,sig:ST.sig,runs:ST.runs,checks:ST.checks,watch:ST.watch,log:ST.log.slice(0,90),lot:ST.lot,busy:ST.busy,srcState:ST.srcState,liveAt:ST.liveAt,liveN:ST.liveN});
+var _saveT=0;
+function saveNow(){S(K,{ver:ST.ver,at:ST.at,sig:ST.sig,runs:ST.runs,checks:ST.checks,watch:ST.watch,log:ST.log.slice(0,90),lot:ST.lot,busy:ST.busy,srcState:ST.srcState,liveAt:ST.liveAt,liveN:ST.liveN});
  try{window.dispatchEvent(new CustomEvent('yb-lot-auto'))}catch(e){}}
+/* 35 路数据源每路都 save 会反复触发重绘：合并到 200ms 一次 */
+function save(){if(_saveT)return;_saveT=setTimeout(function(){_saveT=0;saveNow()},200)}
 function log(t,msg){ST.log.unshift({t:now(),type:t,msg:String(msg).slice(0,260)});ST.log=ST.log.slice(0,90)}
 /* ---------- 录入：台账 + 四个联动键 ---------- */
-function offline(){
+function offlineNow(){
  var ISS=L(IK,{}),RAND=L('YB_RAND_DRAWS',{}),DAILY=L('YB_DAILY_DRAWS',{}),META=L('YB_DAILY_META',{}),sg=sig();
  var isNew=sg!==ST.sig,n=0,per={};
  LOTS.forEach(function(o){
@@ -805,7 +817,9 @@ function online(){
   }).catch(function(e){log('挡','联网检查异常：'+String(e&&e.message||e).slice(0,80));offline();return {ok:0,total:ALL_FEEDS.length,add:0}});
  });
 }
-function checkAll(){if(ST.busy)return Promise.resolve(null);ST.busy=1;offline();
+function checkAll(){if(ST.busy)return Promise.resolve(null);
+ if(quiet()){if(!window.__YB_CHK_PEND)window.__YB_CHK_PEND=setTimeout(function(){window.__YB_CHK_PEND=0;checkAll()},3000);return Promise.resolve(null)}
+ ST.busy=1;offline();
  return online().then(function(x){ST.busy=0;return x}).catch(function(){ST.busy=0;offline();return null})}
 function auto(){try{if(ST.sig!==sig()||ST.watch!==bj().day)checkAll();else{ST.checks++;ST.at=now();log('核对','自动检查（签名未变）');save()}}catch(e){}}
 var SHELL=(function(){try{return window.parent!==window}catch(e){return true}})();
@@ -1337,7 +1351,7 @@ function revealFrame(f){if(!f)return;
   if(f.dataset.k==='combo'&&d.querySelectorAll('#zones .ball').length>=20){clearInterval(probe);done();
    try{window.dispatchEvent(new Event('yb-balls-visible'));
     setTimeout(function(){try{f.contentWindow.postMessage('YB_LATE_GO','*')}catch(e){}},600);
-    setTimeout(function(){if(!window.__YB_SLOW__&&navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage('YB_REVALIDATE')},6000)}catch(e){}
+    setTimeout(function(){if(!window.__YB_SLOW__&&Date.now()>(window.__YB_QUIET_UNTIL||0)){if(navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage('YB_REVALIDATE')}},30000)}catch(e){}
    return}
   var EXP={combo:15,arr:13,uni:4,tkarr:4,issues:5,auto:5,model:11,funcs:3},nc=EXP[f.dataset.k]||5;
   if(d.querySelectorAll('.card').length>=nc){clearInterval(probe);done();return}
@@ -1348,6 +1362,7 @@ function hideFrame(f){if(!f)return;f.id='frame_'+(f.dataset.k||'x');
 function go(k){var p=fmap[k];if(!p||k===cur&&cur!=='home'){if(p)tabs();return}
  if(!window.__DATA_DONE&&/^(issues|auto|model|uni|tkarr)$/.test(k))try{window.dispatchEvent(new Event('yb-need-engine'))}catch(e){}
  var old=cur;cur=k;tabs();dock();
+ if(k!=='home')window.__YB_QUIET_UNTIL=Date.now()+25000;
  if(IN_SHELL&&k!=='home'){$('home').classList.add('hide');$('pool').style.cssText='';skeleton(0);direct(k);return}
  var prev=document.getElementById('frame');if(prev){prev.dataset.k=old;hideFrame(prev)}
  if(k==='home'){skeleton(0);clearTimeout(CHK);clearDirect();$('home').classList.remove('hide');$('pool').style.cssText='visibility:hidden;height:0;overflow:hidden';home();return}
@@ -1365,7 +1380,17 @@ function preload(){var idle=window.requestIdleCallback||function(cb){return setT
   enqueue(PRELOAD[i++],false);
   setTimeout(function(){idle(step,{timeout:4000})},150)};
  idle(step,{timeout:3000})}
-/* v45：空闲预建默认关闭，改为严格按需（见 show/go） */
+/* v46：首页静置 12s 且无交互 → 后台预建选号页，用户点开时已在池中秒切 */
+(function(){var last=Date.now();
+ document.addEventListener('click',function(){last=Date.now()},{capture:true,passive:true});
+ document.addEventListener('touchstart',function(){last=Date.now()},{capture:true,passive:true});
+ setTimeout(function(){
+  if(IN_SHELL||window.__YB_SLOW__||document.hidden||Date.now()-last<11000||cur!=='home')return;
+  if(POOL.combo||document.querySelector('iframe.pf[data-k=combo]'))return;
+  var r=window.requestIdleCallback||function(cb){return setTimeout(cb,300)};
+  r(function(){if(cur==='home'&&Date.now()-last>=11000&&!POOL.combo)enqueue('combo',false)},{timeout:5000});
+ },12500);
+})();
 /* 静置 6.5s 且无交互才后台备好最常用重页，避免预建长任务顶住用户操作 */
 /* 首屏一就绪立刻后台备好最常用重页：长任务发生在用户看首页时，点选号即瞬切 */
 /* v45：选号页不再首屏预建，点 tab 时才建 */

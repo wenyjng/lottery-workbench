@@ -1,0 +1,39 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>全部功能</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fb;font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#1b2340;padding:14px 14px 90px}
+h2{font-size:19px;margin:6px 0 4px}h3{font-size:15px;margin:18px 0 8px;color:#3448a8}
+.sub{color:#7b85a5;font-size:12px;margin-bottom:14px}
+.card{background:#fff;border:1px solid #e6eaf4;border-radius:16px;box-shadow:0 2px 10px rgba(30,50,110,.05);padding:14px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid #f0f2f9;cursor:pointer}
+.row:last-child{border-bottom:0}.row:active{background:#f3f6ff;border-radius:10px}
+.ic{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#e8edff,#dbe6ff);display:flex;align-items:center;justify-content:center;font-size:19px;flex:none}
+.tx b{display:block;font-size:14px}.tx span{display:block;color:#7b85a5;font-size:11.5px;margin-top:1px}
+.ar{margin-left:auto;color:#b9c1da;font-size:18px}
+.tag{display:inline-block;background:#eaf6ee;color:#1a7a45;border-radius:20px;padding:1px 8px;font-size:11px;margin-left:6px}
+.tag.off{background:#f2f3f7;color:#8991a8}
+.note{background:#fffbe9;border:1px solid #f6e6b0;border-radius:12px;padding:11px;font-size:12px;color:#7a6326;margin-top:10px}
+</style></head><body>
+<h2>🧩 全部功能</h2><div class="sub">所有页签一处直达 · 点任意行立即切换</div>
+<div class="card" id="list"></div>
+<h3>你要过的能力在哪</h3>
+<div class="card">
+<div class="row"><div class="ic">💰</div><div class="tx"><b>每期销量 / 奖池 / 返奖率</b><span>📊 每期开奖详情 · 📊 组合型统一页 · 🎟 实票录入·排列型</span></div></div>
+<div class="row"><div class="ic">🏆</div><div class="tx"><b>各奖级中奖注数与实派奖金</b><span>📊 每期开奖详情（逐档表）、两个统一页</span></div></div>
+<div class="row"><div class="ic">🔄</div><div class="tx"><b>历史开奖每期自动更新录入</b><span>🔄 自动录入（公开数据源，官方通道已停用）</span></div></div>
+<div class="row"><div class="ic">🧠</div><div class="tx"><b>缩水遗漏比 / 棋形比 / AC 值 / 历史回测</b><span>🧠 独立模型（形态思路学习 · 模型自检）</span></div></div>
+<div class="row"><div class="ic">🎫</div><div class="tx"><b>实票录入文件</b><span>🎟 实票录入·排列型 · 📊 组合型统一页</span></div></div>
+</div>
+<h3>此前按你要求移除的页签</h3>
+<div class="card" id="removed"></div>
+<div class="note">这些页签在「独立模型后面的功能都删掉」那次移除了，所以现在找不到。需要恢复哪一页，说一声我按原样重建。</div>
+<script>
+var NOW=[['home','🏠','首页','7 彩种台账 / 最新期 / 累计核对'],['combo','🎯','组合型选号','大乐透·双色球·快乐8·七乐彩'],['arr','🔢','排列型选号','排列三·排列五·福彩3D'],['uni','📊','组合型统一页','销量 / 实票 / 开奖录入三合一'],['tkarr','🎟','实票录入·排列型','销量+奖级实派统计 / 实票 / 开奖录入'],['issues','📊','每期开奖详情','全量期号 / 奖池 / 返奖率 / 各奖级实派'],['auto','🔄','自动录入','公开数据源 · 每 30 分钟 / 切回前台'],['model','🧠','独立模型','遗漏比 / 棋形比 / AC / 回测 / 形态学习']];
+var RM=[['开奖详情原页'],['基本走势'],['形态工具箱·组合 / 排列'],['实票六维箱体'],['历史开奖录入'],['排列型销量'],['快乐8销量'],['返奖率箱'],['实票切片反推']];
+document.getElementById('list').innerHTML=NOW.map(function(x){return '<div class="row" data-k="'+x[0]+'"><div class="ic">'+x[1]+'</div><div class="tx"><b>'+x[2]+'<span class="tag">在</span></b><span>'+x[3]+'</span></div><div class="ar">›</div></div>'}).join('');
+document.getElementById('removed').innerHTML=RM.map(function(x){return '<div class="row"><div class="ic">📄</div><div class="tx"><b>'+x[0]+'<span class="tag off">已移除</span></b></div></div>'}).join('');
+document.querySelectorAll('#list .row').forEach(function(el){el.onclick=function(){
+ var k=el.getAttribute('data-k');
+ try{window.parent.postMessage({yb:'go',k:k},'*')}catch(e){}
+ try{if(window.parent&&window.parent.show)window.parent.show(k)}catch(e){}
+ }});
+</script></body></html>

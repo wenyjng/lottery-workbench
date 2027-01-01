@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>安装数字彩票工作台到手机桌面 · 诊断</title>
+<meta name="theme-color" content="#1f63e8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="数字彩票">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#1f63e8,#2b8ae8);color:#fff;font:14px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;padding:calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+.wrap{max-width:430px;margin:0 auto}
+.ic{width:76px;height:76px;border-radius:20px;box-shadow:0 8px 24px rgba(0,0,0,.2);display:block;margin:0 auto}
+h1{font-size:19px;margin:12px 0 2px;letter-spacing:1px;text-align:center}
+.sub{font-size:11px;opacity:.85;text-align:center;margin-bottom:10px}
+.card{background:#fff;color:#26314a;border-radius:16px;padding:14px 14px;margin-top:13px;box-shadow:0 8px 26px rgba(0,0,0,.13)}
+.card b.t{font-size:14px;color:#1b3c6e;display:block;margin-bottom:8px}
+.row{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px dashed #eef1f7;font-size:12px;line-height:1.55}
+.row:last-child{border:0}
+.dot{flex:none;width:17px;height:17px;border-radius:50%;font-size:10px;font-weight:700;color:#fff;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.g{background:#1a8f5f}.r{background:#d33a3a}.y{background:#c99000}
+.row .k{min-width:78px;color:#5c6880;font-weight:600}
+.row .v{flex:1;color:#26314a;word-break:break-all}
+.fix{font-size:10.5px;color:#a86a00;display:block;margin-top:2px}
+.big{display:block;width:100%;border:0;border-radius:13px;background:#1f63e8;color:#fff;font:inherit;font-size:15px;font-weight:700;padding:13px;margin-top:12px;cursor:pointer;box-shadow:0 6px 18px rgba(31,99,232,.3)}
+.big:active{transform:scale(.985)}
+.big.gray{background:#f0f5ff;color:#1f63e8;box-shadow:none;margin-top:7px;font-size:13px;padding:10px}
+.note{font-size:11px;color:#77839a;line-height:1.65;margin-top:8px}
+.state{display:block;text-align:center;background:#eaf2ff;color:#1f63e8;font-size:11.5px;border-radius:12px;padding:6px 10px;margin:10px 0}
+.ok{background:#e6f7ee;color:#1a8f5f}.warn{background:#fff4e3;color:#a86a00}
+.step{display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:12px}
+.step i{flex:none;width:20px;height:20px;border-radius:50%;background:#1f63e8;color:#fff;font-style:normal;font-size:10px;display:flex;align-items:center;justify-content:center;font-weight:700}
+code{background:#f2f6fd;padding:1px 5px;border-radius:5px;font-size:11px;color:#1b3c6e}
+</style></head><body>
+<div class="wrap">
+ <img class="ic" src="icon-192.png" alt="数字彩票工作台">
+ <h1>数字彩票工作台</h1>
+ <div class="sub">安装诊断 · 哪一项红了就按提示修哪一项</div>
+ <div class="state" id="st">正在逐项检测安装条件…</div>
+
+ <div class="card">
+  <b class="t">🔍 安装条件自检</b>
+  <div id="diag"><div class="row"><span class="dot y">…</span><span class="k">检测中</span><span class="v">请稍候</span></div></div>
+  <div class="note" id="verdict"></div>
+ </div>
+
+ <div class="card" id="installCard">
+  <b class="t">📲 安装</b>
+  <button class="big" id="btnInstall">一键安装到桌面</button>
+  <button class="big gray" id="btnCopy">复制当前地址（换系统浏览器打开）</button>
+  <button class="big gray" onclick="location.href='./lottery.html'">直接打开工作台（不安装也能用）</button>
+  <div class="note" id="menuHint"></div>
+ </div>
+
+ <div class="card" id="fixCard">
+  <b class="t">🛠 最常见三个原因</b>
+  <div class="step"><i>1</i><span><b>在 App 内置浏览器里打开的</b>：微信/QQ/元宝等内置 WebView 不给安装权限。点上面「复制当前地址」，粘贴到 <b>Chrome / Safari / 系统浏览器</b> 再打开。</span></div>
+  <div class="step"><i>2</i><span><b>地址不是 https</b>：<code>http://192.168.x.x</code>、局域网 IP 或 <code>file://</code> 都不是安全上下文，SW 注册不了，安装条不会出现。需要 <code>https://…</code> 或 <code>localhost</code>。</span></div>
+  <div class="step"><i>3</i><span><b>没弹安装条</b>：Chrome 菜单 <b>⋮ →「安装应用」/「添加到主屏幕」</b>；iOS Safari <b>分享 → 添加到主屏幕 → 添加</b>。这两条不依赖网页按钮。</span></div>
+ </div>
+
+ <div class="card">
+  <b class="t">↘️ 不想折腾 https？降级也能有图标</b>
+  <div class="note">直接打开 <code>lottery.html</code>，再用浏览器菜单「添加到主屏幕」，会生成一个桌面快捷图标（点开仍在浏览器里，但图标、全屏 meta、Dock、内嵌数据、联网更新全都能用）。只有 <b>standalone 全屏无地址栏</b> 和 <b>Service Worker 离线壳</b> 这两项拿不到。</div>
+ </div>
+</div>
+<script>
+(function(){
+ var st=document.getElementById('st'),diag=document.getElementById('diag'),verdict=document.getElementById('verdict'),menuHint=document.getElementById('menuHint');
+ var ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),
+     ua=navigator.userAgent,
+     webview=/; wv\)|Yuanbao|yuanbao|MicroMessenger|QQBrowser|Weibo|DingTalk|AlipayClient|baiduboxapp|UCBrowser|MiuiBrowser/i.test(ua),
+     sa=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true,
+     secure=!!window.isSecureContext,proto=location.protocol,host=location.hostname,
+     local=(host==='localhost'||host==='127.0.0.1'||host==='[::1]'),
+     swOK=('serviceWorker' in navigator),deferred=null;
+ var items=[];
+ function set(key,name,ok,val,fix,level){var o={key:key,name:name,ok:ok,val:val,fix:fix||'',level:level||(ok?'g':'r')};
+  for(var i=0;i<items.length;i++)if(items[i].key===key){items[i]=o;return}items.push(o)}
+ function paint(){
+  diag.innerHTML=items.map(function(x){return '<div class="row"><span class="dot '+x.level+'">'+(x.ok?'✓':'!')+'</span><span class="k">'+x.name+'</span>'+
+   '<span class="v">'+x.val+(x.fix?'<span class="fix">→ '+x.fix+'</span>':'')+'</span></div>'}).join('');
+  var bad=items.filter(function(x){return !x.ok&&x.level==='r'});
+  if(sa){st.className='state ok';st.textContent='✅ 已作为 App 运行（standalone），桌面图标已生效';verdict.textContent='当前就是装好后的全屏状态，无需再装。'}
+  else if(!bad.length){st.className='state ok';st.textContent='✅ 安装条件齐全，点「一键安装到桌面」即可';
+   verdict.textContent=ios?'iOS 需你在 Safari 里点一次「添加到主屏幕」，网页无法代点。':'点蓝色按钮后浏览器会弹「安装应用」，点安装即可。'}
+  else{st.className='state warn';st.textContent='⚠ '+bad.length+' 项不达标 → 按红项提示修';
+   verdict.textContent='最关键：'+bad[0].name+'。'+(bad[0].fix||'')}
+ }
+ set('env','打开环境',!webview&&!sa,webview?'App 内置浏览器 / WebView':'系统浏览器',webview?'复制地址，用 Chrome / Safari 打开':'',webview?'r':'g');
+ set('ctx','安全上下文',secure&&!(proto==='http:'&&!local),(secure?'是':'否')+' · '+proto+'//'+host,
+   (!secure||(proto==='http:'&&!local))?'必须 https 或 localhost；局域网 http IP 不行':'');
+ set('sw','Service Worker',swOK,swOK?'浏览器支持，检测注册中…':'浏览器不支持',swOK?'':'换 Chrome / Safari');
+ set('mf','manifest',false,'检测中…','','y');
+ set('ic','桌面图标',false,'检测中…','','y');
+ set('pr','安装提示',false,'等待浏览器 beforeinstallprompt…','','y');
+ menuHint.innerHTML=ios?'<b>iOS 路径</b>：Safari 底部分享 → 添加到主屏幕 → 右上角添加。':
+   '<b>安卓路径</b>：Chrome 菜单 ⋮ →「安装应用」或「添加到主屏幕」；若菜单里没有，基本就是上面「安全上下文」或「打开环境」没过。';
+ paint();
+ (async function(){
+  var mf=null,merr='';
+  try{var r=await fetch('./manifest.webmanifest',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);mf=await r.json()}catch(e){merr=e.message||'读取失败'}
+  if(mf){
+   var a=(mf.icons||[]),ok24=a.some(function(x){return /192/.test(x.sizes)}),ok512=a.some(function(x){return /512/.test(x.sizes)}),
+       okDisp=/^(standalone|fullscreen|minimal-ui)$/.test(mf.display||''),okName=!!(mf.name&&mf.short_name&&mf.start_url),
+       ok=okName&&okDisp&&ok24&&ok512;
+   set('mf','manifest',ok,'name/start_url '+(okName?'齐':'缺')+' · display '+(mf.display||'—')+' · 图标 '+a.length+' 个（192:'+(ok24?'有':'无')+' 512:'+(ok512?'有':'无')+')',
+     ok?'':'确认 manifest.webmanifest 与 lottery.html 同目录，且是 https 打开');
+  }else set('mf','manifest',false,merr,'确认 manifest.webmanifest 与 lottery.html 同目录');
+  paint();
+  var icOK=false,icMsg='';
+  try{var r2=await fetch('./icon-192.png',{cache:'no-store'});icOK=r2.ok;icMsg='icon-192.png HTTP '+r2.status}catch(e){icMsg=e.message}
+  set('ic','桌面图标',icOK,icMsg,icOK?'':'确认 icon-192.png / icon-512.png 与页面同目录');paint();
+  var reg=null;
+  if(swOK&&proto!=='file:'){try{reg=await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready}catch(e){}}
+  set('sw','Service Worker',!!reg,reg?(reg.active?'已注册并激活':'已注册，激活中'):(proto==='file:'?'file:// 不注册 SW':'注册失败'),
+    reg?'':'需 https/localhost 且同目录有 sw.js');paint();
+ })();
+ window.addEventListener('beforeinstallprompt',function(e){
+  e.preventDefault();deferred=e;
+  set('pr','安装提示',true,'已捕获 beforeinstallprompt · 可弹安装条');
+  document.getElementById('btnInstall').textContent='📲 一键安装到桌面';paint();
+ });
+ setTimeout(function(){
+  for(var i=0;i<items.length;i++)if(items[i].key==='pr'&&items[i].val.indexOf('等待')===0){
+   set('pr','安装提示',false,'3 秒内未捕获（常见：已装过 / 非 https / 内置浏览器）','用 Chrome 菜单 ⋮ →「安装应用」兜底','y');break}
+  paint();
+ },3200);
+ window.addEventListener('appinstalled',function(){st.className='state ok';st.textContent='✅ 安装成功 · 桌面已有数字彩票图标'});
+ document.getElementById('btnInstall').addEventListener('click',function(){
+  if(!deferred){st.className='state warn';st.textContent='浏览器没给安装提示：看下面三项原因，用 Chrome 菜单 ⋮ →「安装应用」兜底';return}
+  deferred.prompt();
+  deferred.userChoice.then(function(c){
+   if(c&&c.outcome==='accepted'){st.className='state ok';st.textContent='✅ 安装成功 · 桌面已有数字彩票图标'}
+   else{st.className='state warn';st.textContent='已取消安装，可再点按钮重试'}
+   deferred=null;
+  });
+ });
+ document.getElementById('btnCopy').addEventListener('click',function(){
+  var t=location.href,b=document.getElementById('btnCopy');
+  function done(ok){b.textContent=ok?'✅ 已复制，粘贴到 Chrome / Safari 打开':'复制失败，请长按地址栏手动复制';setTimeout(function(){b.textContent='复制当前地址（换系统浏览器打开）'},2600)}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){done(true)},function(){done(false)})}
+  else{try{var x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove();done(true)}catch(e){done(false)}}
+ });
+})();
+</script></script>
+</body></html>

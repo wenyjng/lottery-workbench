@@ -1,0 +1,13 @@
+# 纯静态工作台：无构建步骤，index.html 在根目录
+[build]
+  publish = "."
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/live_snapshot.json"
+  [headers.values]
+    Cache-Control = "no-cache"

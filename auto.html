@@ -1,0 +1,53 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>每期自动联网录入</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#1c2740;font:13px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:12px 12px 30px}
+h1{font-size:17px;color:#5b3fa8;margin:2px 0 4px}.sub{font-size:11px;color:#8590a4;margin-bottom:10px}
+.card{background:#fff;border:1px solid #e6eaf1;border-radius:13px;padding:11px 12px;margin:10px 0;box-shadow:0 1px 3px rgba(30,50,90,.04)}.card h2{font-size:14px;margin:0 0 7px;color:#2b3650}
+.kv{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}.kv div{background:#f7faff;border:1px solid #e9eef8;border-radius:11px;padding:8px}.kv b{display:block;font-size:15px;color:#1b3c6e}.kv span{font-size:9.5px;color:#8a94a8}
+button{background:linear-gradient(135deg,#1f63e8,#5b3fa8);color:#fff;border:0;border-radius:10px;padding:9px 15px;font-size:12.5px;font-weight:600;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:11px;display:block;overflow-x:auto;white-space:nowrap}th,td{border-bottom:1px solid #eef2f9;padding:5px 6px;text-align:left}th{color:#8a94a8;background:#fafbfe}tr:nth-child(even) td{background:#fcfdff}
+.log{font:10.5px/1.7 ui-monospace,Menlo,monospace;max-height:260px;overflow:auto;background:#f8faff;border:1px solid #e9eef8;border-radius:10px;padding:8px}.log div{border-bottom:1px dashed #eef2f9;padding:2px 0}.mini{font-size:10.5px;color:#8590a4;line-height:1.75}.tag{display:inline-block;border:1px solid #bfe3cd;background:#effaf3;color:#1d7a45;border-radius:999px;padding:1px 7px;font-size:9.5px}.warn{color:#b7412c}
+</style></head><body>
+<h1>🔄 每期自动联网更新录入</h1><div class="sub">官方联网通道已全部停用（浏览器 CORS/WAF 必挡）。打开即离线录入内嵌本地快照 → 约 1.2 秒后并行查 <b>GitHub 每日更新开奖数据集（jsDelivr/raw，带 CORS）</b> + 17500 / 中彩网 / 500 / 接口盒子等公开源 → 每 30 分钟 / 切回前台 / 恢复网络补拉 → 北京时间跨日重拉。幂等签名未变只累计核对，不重置选号、不重复写。</div>
+<div class="card"><h2>运行状态 <span class="tag" id="vtag">—</span></h2><div class="kv" id="kv"></div>
+<div style="margin-top:9px"><button id="run">▶ 立即检查更新</button></div></div>
+<div class="card"><h2>各彩种录入台账</h2><table id="lt"><thead><tr><th>彩种</th><th>最新期</th><th>日期</th><th>开奖号</th><th>销量(元)</th><th>奖池(元)</th><th>固定返奖率</th><th>奖级数</th><th>来源</th></tr></thead><tbody></tbody></table>
+<div class="mini" id="lnote"></div></div>
+<div class="card"><h2>公开数据源</h2><div class="mini" id="src"></div></div>
+<div class="card"><h2>日志（最近 80 条）</h2><div class="log" id="log"></div></div>
+<div class="card"><h2>口径与边界</h2><div class="mini">写入 <code>YB_LOT_ISSUES</code>（每期：销量 / 奖池 / 返奖率 / 各奖级中奖注数与单注实派奖金 / 应派金额）、<code>YB_RAND_DRAWS</code>（组合型开奖录入联动）、<code>YB_DAILY_DRAWS</code>（历史开奖每日录入联动）、<code>YB_LINK</code>。组合型与排列型各页打开／刷新／切彩种即自动读入并递增开奖版本。<br>官方联网通道已全部停用，改走<b>GitHub 每日更新开奖数据集</b>（jsDelivr / raw 带 CORS，浏览器可直连，含销量/奖池/各奖级）与 17500、中彩网、500 彩票网等公开源；主源优先、其余只补期号与缺失字段，内嵌本地快照离线保底，绝不编造未公告的期次。上游每日北京时间约 22:40 抓取，若上游快照时间早于今日开奖，则新期尚未发布。七乐彩 / 快乐8 公告只给固定奖合计与档数合计，逐档明细如实留空。<br>仍是定时快照不是长连接；仅用于模拟试玩与数据管理，不预测开奖号。</div></div>
+<script>
+(function(){var $=function(i){return document.getElementById(i)},E=(window.parent&&window.parent.YB_LOT_ENGINE)||window.YB_LOT_ENGINE;
+ if(!E){try{var _x=new XMLHttpRequest();_x.open('GET','auto_engine.js',false);_x.send();(new Function(_x.responseText))();E=window.YB_LOT_ENGINE}catch(e){}}
+ function esc(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+ function I(x){return x==null||!isFinite(x)?'—':Number(x).toLocaleString('en-US')}
+ function pc(x){return x==null||!isFinite(x)?'—':(x*100).toFixed(2)+'%'}
+ function draw(){if(!E)return;var s=E.state(),l=s.lot||{},n=0,lv=0;
+  Object.keys(l).forEach(function(k){n+=l[k].stored||0;lv+=l[k].levels||0});
+  $('vtag').textContent='v'+s.ver+' · '+(s.at||'—');
+  $('kv').innerHTML='<div><b>'+Object.keys(l).length+'</b><span>彩种已录入</span></div><div><b>'+n+'</b><span>台账期次(合计)</span></div><div><b>'+s.checks+'</b><span>累计核对次数</span></div>';
+  var NM={dlt:'大乐透',ssq:'双色球',kl8:'快乐8',qlc:'七乐彩',pl3:'排列三',pl5:'排列五',d3:'福彩3D'};
+  $('lt').querySelector('tbody').innerHTML=E.lots.map(function(o){var x=l[o.k]||{};
+   return '<tr><td><b>'+esc(NM[o.k]||o.n)+'</b></td><td>'+esc(x.latest||'—')+'</td><td>'+esc((x.date||'').slice(0,10))+'</td><td>'+esc((x.no||'').slice(0,30))+'</td><td>'+I(x.sales)+'</td><td>'+I(x.pool)+'</td><td>'+pc(x.rr)+'</td><td>'+(x.levels||0)+'</td><td>'+esc((x.src||'').slice(0,26))+'</td></tr>'}).join('');
+  $('lnote').innerHTML='奖级明细共 <b>'+lv+'</b> 档（大乐透/双色球/排列型逐档有中奖注数与单注实派奖金）；'+
+   Object.keys(l).filter(function(k){return l[k].lvNote}).map(function(k){return esc(NM[k]||k)+'：'+esc(l[k].lvNote)}).join('；');
+  $('src').innerHTML=(function(){
+   var st=s.srcState||[],fs=E.allFeeds||E.feeds||[],live=E.live?E.live():{},sg={};
+   st.forEach(function(x){sg[x.n.replace(/^[^ ]+ /,'')]=x});
+   return (fs.length?fs.map(function(f){
+     var x=sg[f.n],a=(f.k==='*'?(live.ssq||[]):(live[f.k]||[]))[0];
+     return (x?(x.ok===1?'✅ ':x.ok===2?'⚠️ ':'🚫 '):'⏳ ')+(f.alt?'📡 ':'🔗 ')+esc(f.n)+
+      ' <span style="color:#8a94a8">'+esc(x?x.msg:'待检查')+'</span>'+
+      (a?' <b style="color:#1a7f4b">最新 '+esc(a.i)+' · '+esc(a.d)+'</b>':'');
+    }).join('<br>'):'—')+
+    '<br>📦 内嵌本地快照 + '+(E.allFeeds?E.allFeeds.length:0)+' 条公开数据源（GitHub 每日更新数据集为主，17500 / 中彩网 / 500 / ai-caipiao / 接口盒子为辅）；主源含销量/奖池/奖级。'+
+    '<br>🕒 上游快照时间：'+esc(s.net&&s.net.upAt||E.upAt&&E.upAt()||'—')+'（早于今日开奖表示上游尚未发布新期）'+
+    '<br>🌐 本轮 公开数据源 '+(s.net&&s.net.ok||0)+'/'+(s.net&&s.net.total||0)+' · 主源 '+(s.net&&s.net.mainOk||0)+' · 新增 '+(s.net&&s.net.add||0)+' 期 · 耗时 '+(s.net&&s.net.ms||0)+'ms'
+    '<br>联网成果 <b>'+(s.liveN||0)+'</b> 期 · 最近写入 '+(s.liveAt||'—');
+  })();
+  $('log').innerHTML=s.log.map(function(x){return '<div><span class="'+(x.type==='挡'?'warn':'')+'">['+esc(x.t)+'] '+esc(x.type)+'</span> '+esc(x.msg)+'</div>'}).join('')||'—';
+ }
+ $('run').onclick=function(){if(E){E.checkAll();setTimeout(draw,4200)}};
+ window.addEventListener('yb-lot-auto',draw);window.addEventListener('storage',draw);window.addEventListener('message',function(e){if(e.data&&e.data.__ybAuto)draw()});setInterval(draw,15000);
+ draw();
+})();
+</script></body></html>

@@ -1,0 +1,592 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>独立分析模型 · 走势图落点与历史回测</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#1c2740;font:13px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:12px 12px 30px}
+h1{font-size:17px;color:#5b3fa8;margin:2px 0 4px}.sub{font-size:11px;color:#8590a4;margin-bottom:10px;line-height:1.75}
+.card{background:#fff;border:1px solid #e6eaf1;border-radius:14px;padding:11px 12px;margin:10px 0;box-shadow:0 1px 4px rgba(30,50,90,.05)}.card h2{font-size:14px;margin:0 0 8px;color:#2b3650}
+.bar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;font-size:11.5px;color:#5b6880}select,button{font:inherit}select{border:1px solid #dfe7f5;border-radius:9px;padding:6px 8px;background:#fff;color:#2b3650}button{background:linear-gradient(135deg,#1f63e8,#5b3fa8);color:#fff;border:0;border-radius:9px;padding:8px 13px;font-weight:600;cursor:pointer}button.sec{background:#eef3ff;color:#1f63e8}
+.kv{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}.kv div{background:linear-gradient(180deg,#f7faff,#fff);border:1px solid #e9eef8;border-radius:12px;padding:9px}.kv b{display:block;font-size:15px;color:#1b3c6e;line-height:1.35}.kv span{font-size:9.5px;color:#8a94a8}
+.tag{display:inline-block;border:1px solid #dfe7f5;border-radius:999px;padding:2px 8px;font-size:10px;color:#5c6880;background:#f7faff;margin:2px 5px 2px 0}.tag.ok{border-color:#bfe3cd;background:#effaf3;color:#1d7a45}.tag.hot{border-color:#ffd9c2;background:#fff5ee;color:#c05a20}
+.mini{font-size:10.5px;color:#8590a4;line-height:1.75}
+#grid{display:flex;flex-wrap:wrap;gap:3px;margin:9px 0}.g{width:calc(10% - 3px);min-width:26px;border-radius:7px;border:1px solid #e3eafb;text-align:center;padding:5px 1px;font:10.5px ui-monospace,Menlo,monospace;background:#fff;position:relative}
+.g b{display:block;font-size:11px}.g i{font-style:normal;font-size:8.5px;color:#8a94a8}.g.top{outline:2px solid #1f63e8;background:#eaf1ff;color:#1f63e8;font-weight:700}
+#trend{overflow:auto;max-height:250px;border:1px solid #e9eef8;border-radius:10px;margin-top:8px}table{border-collapse:collapse;font:9px ui-monospace,Menlo,monospace;width:100%}td,th{border:1px solid #eef2f9;padding:2px 3px;text-align:center;white-space:nowrap}th{background:#fafbfe;color:#8a94a8;font-weight:600;position:sticky;top:0}.hit{background:#1f63e8;color:#fff;border-color:#1f63e8}.pred{background:#fff2e3;color:#b45f12}.both{background:#1a8f5f;color:#fff;border-color:#1a8f5f}
+table.det{width:100%;border-collapse:collapse;font-size:11px;display:block;overflow-x:auto;white-space:nowrap}table.det th,table.det td{border-bottom:1px solid #eef2f9;padding:5px 6px;text-align:left;font:11px -apple-system,"PingFang SC",sans-serif}table.det th{background:#fafbfe;color:#8a94a8}table.det tr:nth-child(even) td{background:#fcfdff}
+.prog{height:7px;border-radius:99px;background:#eef2f9;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1f63e8,#5b3fa8);transition:width .2s}
+.wt{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.wt span{font:9.5px ui-monospace,Menlo,monospace;border:1px solid #e3eafb;border-radius:7px;padding:3px 5px;background:#f8fbff}
+</style></head><body>
+<h1>🧠 独立分析模型</h1>
+<div class="sub">用缩水过滤同源的 <b>遗漏比 / 棋形比 / 最大最小号码 / AC值</b> 构造赛前形态，融合「号码级 Logistic」与「历史相似期号码分布」（可选距离核加权 / 归一概率混合），给<b>当期可能在走势图上出现的数字</b>；并对历史每期严格步行前推回测、滚动 OOF 自检。不预测开奖号、不改任何一注 1/N。</div>
+<div class="card"><div class="bar"><label>彩种</label><select id="lot"></select><label>近期窗口</label><select id="win"><option>10</option><option selected>20</option><option>30</option></select><label>相似期</label><select id="kn"><option>30</option><option selected>60</option><option>100</option></select><label>融合 α</label><select id="alpha"><option>0.3</option><option>0.45</option><option selected>0.6</option><option>0.75</option><option>1</option></select><button id="run">▶ 立即回测学习</button><button class="sec" id="pred">🎯 刷新当期</button></div><div class="prog"><i id="pg"></i></div><div class="mini" id="status">就绪 · 先选彩种，点「立即回测学习」</div></div>
+<div class="card"><h2>🎯 当期可能落点 <span class="tag hot" id="nextIss">—</span></h2><div class="mini" id="shape"></div><div id="grid"></div><div id="top"></div></div>
+<div class="card"><h2>📈 走势图落点（近 20 期 × 号码域）</h2><div class="mini">蓝＝当期实际开出；橙＝模型预测行；绿＝预测与实际重合。列＝号码，行＝期号（上旧下新）。</div><div id="trend"></div></div>
+<div class="card"><h2>📊 历史回测（步行前推，无未来函数）</h2><div class="kv" id="kv"></div><div class="mini" id="btNote" style="margin-top:7px"></div></div>
+<div class="card"><h2>🔬 当期形态预测（相似期均值 / p10~p90）</h2><div class="mini">由 TopK 相似期的赛前形态向量推出当期走势图上可能落到的形态带；与号码 Top 分开，只做形态对照，不预测开奖号。</div><div id="gpred" style="margin-top:7px"></div></div>
+<div class="card"><h2>🧪 形态分层回测（找可优化方向）</h2><div class="mini">按赛前四个代表形态维三分位切层，看各层 Top k 命中与 AUC；"偏离"＝该层相似期号码分布相对均匀的卡方距离。用于判断哪些形态下模型更/更不可靠。</div><table class="det" id="layer"><thead><tr><th>形态维 / 层</th><th>期数</th><th>Top命中</th><th>AUC</th><th>分布偏离 χ²</th></tr></thead><tbody></tbody></table><div class="mini" id="theory" style="margin-top:7px"></div></div>
+<div class="card"><h2>🧠 形态思路学习（棋形比 / 遗漏比）</h2>
+<div class="mini">把 19 维赛前形态分成 4 组，用<b>步行前推回测的前半段选参、后半段样本外验证</b>：学「棋形比 / 遗漏比」在相似期检索里该占多大权重，以及「少段均漏」偏高/低时该偏向相似期频率还是号码级 Logistic（条件门控 β）。样本外不过关就如实不采纳。</div>
+<div class="bar" style="margin:8px 0"><button class="sec" id="lrun">🧪 学习形态思路</button><button class="sec" id="ladopt">✅ 采纳学习结果</button><button class="sec" id="lreset">↩ 还原默认</button></div>
+<div class="mini" id="lstat">未学习 · 当前使用默认等权</div>
+<div id="lgroups" class="wt" style="margin-top:6px"></div>
+<div class="mini" id="lrules" style="margin-top:7px"></div>
+<div class="mini" id="lhist" style="margin-top:5px"></div></div>
+<div class="card"><h2>🔬 模型自检 · 优化理论（滚动 OOF + Holdout）</h2>
+<div class="mini">把每期严格步行前推回测段按时间顺序切成 4 块：前 3 块滚动选参、其后一块验证（OOF），最后 1/4 作最终 Holdout。逐项列出「组权重 / 距离核 τ / 归一概率混合 / α 门控 / 形态相关性 / 折间稳定性」的样本外增益，增益不达标或折间不稳一律不采纳。</div>
+<div class="mini" id="selfStat" style="margin-top:7px"><span class="tag">未自检 · 点「立即回测学习」自动跑</span></div>
+<div id="selfBody" style="margin-top:7px"></div></div>
+<div class="card"><h2>⚙️ 模型权重（最后一轮 logistic）</h2><div class="wt" id="wt"></div><div class="mini" style="margin-top:6px">正权＝该维越高越可能开出；负权＝抑制。权重只用回测段之前的数据拟合，每 25 期重训一次。</div></div>
+<div class="card"><h2>🧾 逐期回测明细（最近 30 期）</h2><table class="det" id="det"><thead><tr><th>期号</th><th>预测 Top</th><th>实际开出</th><th>命中</th><th>AUC</th></tr></thead><tbody></tbody></table></div>
+<div class="card"><h2>口径与边界</h2><div class="mini"><b>遗漏比</b>＝近 W 期出现次数排名切「多/少/中」三段（并列按当前遗漏降序、号升序），各段给「段内号数＋段内平均近期遗漏」；<b>棋形比</b>＝孤/直/斜/跳/马五类互斥，按与上期 d1、上上期 d2 判定（d1=0 直、d1=1 斜、d1=2 马、d2=0 跳、d2=1 马、d2=2 斜，余孤点），与缩水过滤 shapeVec 同源；<b>最大最小号码</b>＝近 W 期最大号/最小号/跨度的均值与当期位置；<b>AC值</b>＝两两正差不重复个数−(号数−1)，取上期开奖主区并与跨度作交叉上下文。<br>相似期＝赛前 19 维形态向量按 4 组学习权重的加权欧氏距离 TopK（4 组距离分量矩阵预计算＋堆选，与原逐期扫描数值等价；τ>0 时近邻按距离核加权）（棋形比 / 遗漏比权重由前半段回测选参、后半段样本外验证后采纳，少段均漏还驱动 α 门控 β），统计其当期开奖号频率；号码级特征 16 维 Logistic（L2，25 轮）；融合 score＝α·p＋(1−α)·相似期频率。回测每期只用该期之前的窗口与期次，AUC＝按得分对全域号码排序的正例平均秩，基线＝均匀随机命中 k×k/M。<br>排列型按「0~9 数字集」口径（位级重复号只记 1 个数字），棋形/AC 的位级骨架退化为数字集，如实标注；组合型四彩种与缩水过滤完全同源。历史开奖号来自官方公告原值快照，并已接入每期自动联网录入台账（含 12-29 最新期），定时快照不是长连接；仅用于形态分析与模拟试玩，不预测开奖号、不构成投资建议。</div></div>
+<script>
+(function(){'use strict';var $=function(i){return document.getElementById(i)},
+ D=(window.parent&&window.parent.YB_LOT_DATA)||window.YB_LOT_DATA;
+ if(!D){try{var _x=new XMLHttpRequest();_x.open('GET','data.js',false);_x.send();(new Function(_x.responseText))();D=window.YB_LOT_DATA}catch(e){}}
+ function esc(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+ function P2(x){return x<10?'0'+x:''+x}
+ var CFG={dlt:{n:'大乐透',M:35,k:5},ssq:{n:'双色球',M:33,k:6},qlc:{n:'七乐彩',M:30,k:7},kl8:{n:'快乐8',M:80,k:20},
+  pl3:{n:'排列三',M:10,k:3,seq:1},pl5:{n:'排列五',M:10,k:5,seq:1},d3:{n:'福彩3D',M:10,k:3,seq:1}};
+ function parseNo(txt){return String(txt||'').replace(/[,，]/g,' ').split(/\s+/).filter(function(x){return x!==''&&x!=='+'}).map(Number).filter(function(x){return isFinite(x)})}
+ function uniq(a){var o={},r=[];a.forEach(function(v){if(!o[v]){o[v]=1;r.push(v)}});return r}
+ function acVal(a){var s={},i,j;for(i=0;i<a.length;i++)for(j=i+1;j<a.length;j++)s[Math.abs(a[i]-a[j])]=1;return Object.keys(s).length-(a.length-1)}
+ function shp(v,P,R){var d1=1e9,d2=1e9,i;for(i=0;i<P.length;i++)d1=Math.min(d1,Math.abs(v-P[i]));for(i=0;i<R.length;i++)d2=Math.min(d2,Math.abs(v-R[i]));
+  return d1===0?1:d1===1?2:d1===2?4:d2===0?3:d2===1?4:d2===2?2:0}
+ /* 赛前形态：只用 < t 期；含上期「遗漏比 / 棋形比 / 最大最小 / AC值」原口径 */
+ function feat(t,c,W,S){var M=c.M,from=Math.max(0,t-W),arr=S.slice(from,t),P=t-1>=0?UQ[t-1]:[],R=t-2>=0?UQ[t-2]:[],
+  cnt=new Float64Array(M+1),cur=new Float64Array(M+1),mx=[],mn=[],span=[],ac=[];
+  var HIT=[];for(var q=from;q<t;q++)HIT.push(UQ[q]);
+  for(var v=1;v<=M;v++){var g=0;for(var j=HIT.length-1;j>=0;j--){if(HIT[j].indexOf(v)>=0)break;g++}cur[v]=g;
+   var cc=0;for(var j2=0;j2<HIT.length;j2++)if(HIT[j2].indexOf(v)>=0)cc++;cnt[v]=cc}
+  arr.forEach(function(d){var a=UQ[from++].slice().sort(function(x,y){return x-y});if(!a.length)return;
+   mx.push(a[a.length-1]);mn.push(a[0]);span.push(a[a.length-1]-a[0]);ac.push(acVal(a))});
+  /* 三段：cnt 降序 / cur 降序 / v 升序，与 cmStats 同源；[hot,mid,cold] */
+  var rank=[];for(v=1;v<=M;v++)rank.push(v);
+  rank.sort(function(a,b){return cnt[b]-cnt[a]||cur[b]-cur[a]||a-b});
+  var q=Math.max(1,Math.floor(M/3)),seg={},L=[0,0,0],SC=[0,0,0];
+  [[0,rank.slice(0,q)],[1,rank.slice(q,M-q)],[2,rank.slice(M-q)]].forEach(function(z){var j=z[0];
+   z[1].forEach(function(v){seg[v]=j;L[j]+=cur[v];SC[j]++});L[j]=SC[j]?L[j]/SC[j]:0});
+  var mean=function(a){return a.length?a.reduce(function(x,y){return x+y},0)/a.length:0},
+      mMax=mean(mx),mMin=mean(mn),mSpan=mean(span),mAc=mean(ac),maxAC=Math.max(1,c.k*(c.k-1)/2);
+  /* 上期实际开奖注的棋形五类与遗漏比六元组 */
+  var scv=[0,0,0,0,0],mcb=[0,0,0,0,0,0];
+  P.forEach(function(v){scv[shp(v,(t-2>=0?UQ[t-2]:[]),(t-3>=0?UQ[t-3]:[]))]++});
+  /* 上期开奖号在「开出之前」的赛前遗漏（与缩水过滤待选行赛前遗漏表同口径） */
+  var arrPre=HIT.slice(0,-1),pre=new Float64Array(M+1);
+  for(var v0=1;v0<=M;v0++){var g0=0;for(var j0=arrPre.length-1;j0>=0;j0--){if(arrPre[j0].indexOf(v0)>=0)break;g0++}pre[v0]=g0+1}
+  P.forEach(function(v){var j=seg[v]===undefined?1:seg[v];mcb[j]++;mcb[3+j]+=pre[v]});
+  for(var z=0;z<3;z++)mcb[3+z]=mcb[z]?Math.round(mcb[3+z]/mcb[z]):0;
+  var sh=scv.map(function(x){return P.length?x/P.length:0}),
+      lp=P.length?P.slice().sort(function(a,b){return a-b})[0]:0,lh=P.length?Math.max.apply(null,P):0,
+      pac=P.length?acVal(P.slice().sort(function(a,b){return a-b})):0,pspan=lh-lp;
+  var G=[mMax/M,mMin/M,mSpan/M,mAc/maxAC,lh/M,lp/M,pspan/M,pac/maxAC]
+    .concat(sh,[mcb[0]/c.k,mcb[2]/c.k,mcb[1]/c.k,mcb[3]/Math.max(1,W),mcb[5]/Math.max(1,W),mcb[4]/Math.max(1,W)]);
+  return {cnt:cnt,cur:cur,gap:cur,seg:seg,L:L,P:P,R:R,mMax:mMax,mMin:mMin,mSpan:mSpan,mAc:mAc,
+   sh:sh,mcb:mcb,scv:scv,G:G,t:t,pac:pac,pspan:pspan,lp:lp,lh:lh};
+ }
+ /* 号码级特征 16 维 */
+ var FN=['bias','遗漏','频次','热段','中段','冷段','段内均漏','孤点','直连','斜连','跳连','马步','上期范围内','距上期最小','距上期最大','上期AC×跨度'];
+ function X(v,f,c,W){var M=c.M,pm=f.P.length?Math.min.apply(null,f.P):0,pM=f.P.length?Math.max.apply(null,f.P):0,
+  k=shp(v,f.P,f.R),o=new Float64Array(FN.length),s=f.seg[v]===undefined?1:f.seg[v];o[0]=1;
+  o[1]=Math.min(3,f.gap[v]/(M/c.k));o[2]=f.cnt[v]/Math.max(1,W*c.k/M);
+  o[3]=s===0?1:0;o[4]=s===1?1:0;o[5]=s===2?1:0;o[6]=f.L[s]/Math.max(1,W);
+  o[7+k]=1;o[12]=(v>=pm&&v<=pM)?1:0;o[13]=(v-pm)/M;o[14]=(pM-v)/M;
+  o[15]=(f.pac/Math.max(1,c.k*(c.k-1)/2))*(f.pspan/M);return o}
+ function sg(z){return z>=0?1/(1+Math.exp(-z)):Math.exp(z)/(1+Math.exp(z))}
+ function dot(w,x){var s=0;for(var i=0;i<w.length;i++)s+=w[i]*x[i];return s}
+ var FG=[];function ensureFG(c,W,S){var key=LOT+'|'+W+'|'+S.length;
+  if(FGC[key]){FG=FGC[key].G;UQ=FGC[key].UQ;S_global=FGC[key].S;return FG}
+  UQ=S.map(function(d){return uniq(d.no)});var a=[];
+  for(var t=0;t<=S.length;t++)a.push(feat(t,c,W,S));
+  FG=a;FGC[key]={G:a,UQ:UQ,S:S};if(Object.keys(FGC).length>8)delete FGC[Object.keys(FGC)[0]];
+  return FG}
+ function train(FG,c,W,t0,t1,ep){var w=new Float64Array(FN.length),lr=.32,l2=.0015,ep=ep||30,
+  t1=Math.min(t1,FG.length-1),Xs=[],Y=[];
+  for(var t=Math.max(W,t0);t<t1;t++){var F=FG[t],H={};(uniq(S_global[S_index[t]].no)).forEach(function(v){H[v]=1});
+   for(var v=1;v<=c.M;v++){Xs.push(X(v,F,c,W));Y.push(H[v]?1:0)}}
+  var m=Xs.length;if(!m)return w;
+  for(var e=0;e<ep;e++){var g=new Float64Array(FN.length);
+   for(var z=0;z<m;z++){var x=Xs[z],d0=dot(w,x),err=sg(d0)-Y[z];for(var d=0;d<FN.length;d++)g[d]+=err*x[d]}
+   for(var d2=0;d2<FN.length;d2++)w[d2]-=lr*(g[d2]/m+(d2?l2*w[d2]:0));}
+  return w}
+ /* 用 FG[t].G 做形态相似期检索（只取 j<t），统计相似期当期开奖号频率 */
+/* ===== 形态相似期加速：4 组距离分量矩阵 + 大根堆 TopK =====
+   等价改写：原 sim 每期对 j<t 扫 19 维加权欧氏距离；
+   这里预计算 4 组距离分量，任意组权重 GW 的距离只是 4 个分量的线性组合，
+   堆选 TopK 代替全量排序。数值与原口径一致（TAU=0 时）。 */
+var COMP=null,CT=[],CJ=0,CK={},TAU=0,MIX=0,SELF=null;
+function buildComp(){
+ if(COMP)return;
+ var J=Math.max(0,S.length-W),T=S.length;CJ=J;
+ CT=[];for(var t=Math.max(W,T-205);t<=T;t++)CT.push(t);
+ var nT=CT.length,M4=[],g;
+ for(g=0;g<4;g++)M4.push(new Float64Array(nT*J));
+ var GV=new Float64Array((T+1)*19),t2,q;
+ for(t2=0;t2<=T;t2++){var G=FG[t2]?FG[t2].G:null;if(!G)continue;
+  for(q=0;q<19;q++)GV[t2*19+q]=G[q]}
+ for(var a=0;a<nT;a++){
+  var t=CT[a],base=a*J,row=t*19;
+  for(var j=W;j<t;j++){
+   var jr=j*19,off=base+(j-W),d0=0,d1=0,d2=0,d3=0,x;
+   for(q=0;q<19;q++){x=GV[row+q]-GV[jr+q];x=x*x;
+    if(q<8)d0+=x;else if(q<13)d1+=x;else if(q<16)d2+=x;else d3+=x}
+   M4[0][off]=d0;M4[1][off]=d1;M4[2][off]=d2;M4[3][off]=d3;
+  }
+ }
+ COMP=M4;CK={};for(var z=0;z<nT;z++)CK[CT[z]]=z;
+}
+/* 相似期检索：TAU>0 用距离核加权（近的相似期更重），TAU=0 为原等权口径 */
+function sim(F,FG,c,W,t,kn,S){
+ var a=[],G=F.G,wt=G.map(function(_,q){return GW[GRP[q]]||1}),h;
+ if(COMP&&CK[t]!==undefined){
+  var idx=CK[t],base=idx*CJ,J=Math.min(t-W,CJ),g0=wt[0],g1=wt[8],g2=wt[13],g3=wt[16];
+  var m0=COMP[0],m1=COMP[1],m2=COMP[2],m3=COMP[3],K=Math.max(1,kn);
+  var hd=new Float64Array(K),hj=new Int32Array(K),hn=0;
+  for(var z=0;z<J;z++){
+   var d=g0*m0[base+z]+g1*m1[base+z]+g2*m2[base+z]+g3*m3[base+z];
+   if(hn<K){var p=hn++;
+    while(p){var par=(p-1)>>1;if(hd[par]>=d)break;hd[p]=hd[par];hj[p]=hj[par];p=par}
+    hd[p]=d;hj[p]=W+z;
+   }else if(d<hd[0]){var p2=0,ch;
+    for(;;){ch=p2*2+1;if(ch>=hn)break;if(ch+1<hn&&hd[ch+1]>hd[ch])ch++;if(hd[ch]<=d)break;
+     hd[p2]=hd[ch];hj[p2]=hj[ch];p2=ch}
+    hd[p2]=d;hj[p2]=W+z;
+   }
+  }
+  for(h=0;h<hn;h++)a.push([hd[h],hj[h]]);
+  a.sort(function(x,y){return x[0]-y[0]});
+ }else{
+  for(var j=W;j<t;j++){var G2=FG[j]?FG[j].G:null;if(!G2)continue;
+   var d2=0;for(var q=0;q<G.length;q++)d2+=wt[q]*(G[q]-G2[q])*(G[q]-G2[q]);a.push([d2,j])}
+  a.sort(function(x,y){return x[0]-y[0]});
+ }
+ a=a.slice(0,kn);
+ var fr=new Float64Array(c.M+1),dmin=a.length?a[0][0]:0,scale=Math.max(1e-9,dmin+1e-6);
+ a.forEach(function(p){
+  var wgt=TAU>0?Math.exp(-(p[0]-dmin)/(TAU*scale)):1;
+  (UQ[p[1]]||[]).forEach(function(v){if(v>=1&&v<=c.M)fr[v]+=wgt})});
+ return {fr:fr,n:a.length,dist:a.length?Math.sqrt(a[0][0]):0,pick:a.slice(0,8)};
+}
+/* 融合：MIX=0 为原 additive；MIX=1 为两个归一概率分布的凸组合（尺度可比） */
+function score(F,w,FG,c,W,kn,alpha,S){
+ var SM=sim(F,FG,c,W,F.t,kn,S),sc=[],p=[],v,pv,tot=0,sp=0,sf=0,alpha=effAlpha(F);
+ for(v=1;v<=c.M;v++){pv=sg(dot(w,X(v,F,c,W)));p.push(pv);sp+=pv;sf+=SM.fr[v]}
+ var ex=Math.max(1,sf/c.M);
+ for(v=1;v<=c.M;v++)sc.push(MIX?(alpha*(p[v-1]/(sp||1))+(1-alpha)*(SM.fr[v]/(sf||1)))
+  :(alpha*p[v-1]+(1-alpha)*(SM.fr[v]/ex)));
+ var mx=Math.max.apply(null,sc)||1;
+ for(v=1;v<=c.M;v++)tot+=sc[v-1]/mx;
+ return {sc:sc.map(function(x){return x/mx}),p:p,sim:SM,
+  norm:sc.map(function(x){return x/mx/(tot||1)})};
+}
+ function topK(a,k){var ix=[];for(var i=0;i<a.length;i++)ix.push(i+1);ix.sort(function(x,y){return a[y-1]-a[x-1]});return ix.slice(0,k)}
+ function auc2(a,H){var s=[],pos=0;for(var v=1;v<=a.length;v++)s.push([a[v-1],H[v]?1:0]);
+  s.sort(function(x,y){return x[0]-y[0]});var r=0;for(var j=0;j<s.length;j++){if(s[j][1]){pos++;r+=j+1}}
+  var nN=s.length-pos;return pos&&nN?(r-pos*(pos+1)/2)/(pos*nN):.5}
+ var LOT='dlt',W=20,KN=60,AL=.6,S=[],c=null,BT=null,WG=null,S_global=[],S_index=[],UQ=[],FGC={};
+/* ==== 形态思路学习：分组权重 GW + 遗漏比条件门控 BETA ==== */
+var GN=['近W最大','近W最小','近W跨度','近W AC','上期最大','上期最小','上期跨度','上期AC','孤','直','斜','跳','马','遗漏比·多','遗漏比·少','遗漏比·中','多段均漏','少段均漏','中段均漏'];
+var GRP=[0,0,0,0,0,0,0,0,1,1,1,1,1,2,2,2,3,3,3],GPN=['最大最小 / AC','棋形比（孤直斜跳马）','遗漏比·段号数','遗漏比·段均漏'];
+var GW=[1,1,1,1],BETA=0,GMU=0,GSD=1,LEARN=null,LEARN_TRIED=0;
+function LK(){return 'YB_MODEL_LEARN'}
+function loadLearn(){var o={};try{o=JSON.parse(localStorage.getItem(LK())||'{}')||{}}catch(e){}
+ var x=o[LOT];if(x&&Array.isArray(x.GW)&&x.GW.length===4){GW=x.GW.slice();BETA=+x.BETA||0;TAU=+x.TAU||0;MIX=+x.MIX||0;LEARN=x}else{GW=[1,1,1,1];BETA=0;TAU=0;MIX=0;LEARN=null}
+ drawLearn();}
+function saveLearn(x){var o={};try{o=JSON.parse(localStorage.getItem(LK())||'{}')||{}}catch(e){}o[LOT]=x;try{localStorage.setItem(LK(),JSON.stringify(o))}catch(e){}}
+function zOf(F){return GSD?(F.G[17]-GMU)/GSD:0}
+function effAlpha(F){return Math.max(.1,Math.min(.95,AL+BETA*zOf(F)))}
+function drawLearn(){
+ var e=$('lgroups');if(!e)return;
+ e.innerHTML=GPN.map(function(n,i){var v=GW[i],w=Math.min(100,Math.round(v/3*100));
+  return '<span style="border-color:'+(v>1.05?'#bfe3cd':v<.95?'#ffd9c2':'#e3eafb')+'">'+esc(n)+' ×'+v.toFixed(2)+' <i style="display:inline-block;width:'+w+'px;height:4px;background:'+(v>1.05?'#1a7f4b':v<.95?'#c05a20':'#1f63e8')+'"></i></span>'}).join('');
+ var P=window.__YB_PENDING;
+ $('lstat').innerHTML=LEARN?('<span class="tag ok">已采纳 '+esc(LEARN.ts||'')+'</span> 门控 β '+BETA.toFixed(2)+' · τ='+TAU+' · '+(MIX?'概率混合':'additive')+' ｜ 训练段 AUC '+LEARN.tr.toFixed(4)+' → 样本外 AUC '+LEARN.va.toFixed(4)+'（基线 '+LEARN.vb.toFixed(4)+'）｜ '+esc(LEARN.rule||'')):
+  (P&&P.lot===LOT?('<span class="tag'+(P.pass?' ok':' hot')+'">已学出候选 GW=['+P.gw.join(',')+'] · β='+P.beta.toFixed(2)+' · τ='+(P.tau||0)+' · '+((P.mix||0)?'概率混合':'additive')+' · '+(P.pass?'样本外通过':'样本外未通过')+'</span> 当前仍为默认等权，点「采纳学习结果」才生效'):
+  '<span class="tag">默认等权 GW=[1,1,1,1] · β=0 · τ=0 · additive</span> 点「学习形态思路');
+ var H=[];try{H=JSON.parse(localStorage.getItem('YB_MODEL_LEARN_HIST')||'[]')||[]}catch(e){}
+ $('lhist').innerHTML=H.length?('学习历史（最近 5 次）：'+H.slice(-5).reverse().map(function(x){return '<span class="tag">'+esc(x.lot)+' '+esc(x.ts)+' · '+(x.pass?'样本外 +'+(x.d*100).toFixed(2)+'pp 通过':'样本外未通过，不采纳')+'</span>'}).join('')):'';
+}
+ function cfg(){LOT=$('lot').value;W=parseInt($('win').value,10)||20;KN=parseInt($('kn').value,10)||60;AL=parseFloat($('alpha').value);c=CFG[LOT];
+  S=(function(){var out=[],g=(D&&D.detail&&D.detail.games)||{};
+   if(g[LOT]){(g[LOT].rows||[]).slice().reverse().forEach(function(r){var no=parseNo(r[4]);out.push({i:String(r[0]),d:String(r[1]),no:no.slice(0,c.k)})})}
+   else{var db=LOT==='qlc'?(D&&D.qlc&&D.qlc['七乐彩']):(LOT==='kl8'?(D&&D.kl8&&D.kl8['快乐8']):((D&&D.arrange)||{})[({'pl3':'排列三','pl5':'排列五','d3':'福彩3D'})[LOT]]);
+    (db||[]).slice().reverse().forEach(function(x){var no=parseNo(x.no);out.push({i:String(x.i),d:String(x.d||'').slice(0,10),no:no.slice(0,c.k)})})}
+   return out.filter(function(x){return x.no.length})})();
+  /* 接入每期自动联网录入台账：按期号幂等覆盖/追加，模型与回测都用最新开奖号 */
+  try{var LI=(JSON.parse(localStorage.getItem('YB_LOT_ISSUES')||'{}')||{})[LOT]||{};
+   Object.keys(LI).forEach(function(i){var r=LI[i];if(!r||!r.no)return;
+    var no=parseNo(r.no).slice(0,c.k);if(!no.length)return;
+    var hit=false;for(var t=0;t<S.length;t++)if(String(S[t].i)===String(r.i||i)){S[t]={i:String(r.i||i),d:String(r.d||'').slice(0,10),no:no};hit=true;break}
+    if(!hit)S.push({i:String(r.i||i),d:String(r.d||'').slice(0,10),no:no})});
+   S.sort(function(a,b){return String(a.i).localeCompare(String(b.i))});
+   if(S.length>3000)S=S.slice(S.length-3000);}catch(e){}
+  S_global=S;S_index=[];for(var t=0;t<S.length;t++)S_index.push(t);
+  ensureFG(c,W,S);
+  var gs=FG.slice(W,S.length).map(function(f){return f.G[17]});
+  GMU=gs.length?gs.reduce(function(a,b){return a+b},0)/gs.length:0;
+  GSD=Math.sqrt(gs.length?gs.reduce(function(a,b){return a+(b-GMU)*(b-GMU)},0)/gs.length:1)||1;
+  loadLearn();}
+ function shapeHTML(F){var sh=['孤','直','斜','跳','马'],m=F.mcb;
+  return '<span class="tag">遗漏比 多'+m[0]+'·漏'+m[3]+' / 少'+m[2]+'·漏'+m[5]+' / 中'+m[1]+'·漏'+m[4]+'（上期）</span>'+
+   '<span class="tag">棋形比 '+sh.map(function(n,j){return n+Math.round(F.sh[j]*100)+'%'}).join(' ')+'</span>'+
+   '<span class="tag">上期最大 '+F.lh+' / 最小 '+F.lp+' / 跨度 '+F.pspan+' / AC '+F.pac+'</span>'+
+   '<span class="tag">近 '+W+' 期 max '+F.mMax.toFixed(1)+' · min '+F.mMin.toFixed(1)+' · AC '+F.mAc.toFixed(1)+'</span>'+
+   '<span class="tag ok">相似期 '+KN+' 期 · 形态 '+F.G.length+' 维</span>';
+ }
+ function drawPred(){cfg();var F=FG[S.length],TR=Math.min(300,Math.max(60,Math.floor(S.length/3))),
+  w=train(FG,c,W,S.length-TR,S.length,12),r=score(F,w,FG,c,W,KN,AL,S),T=topK(r.sc,c.k),H={};T.forEach(function(v){H[v]=1});
+  $('nextIss').textContent='下一期（赛前 '+S[S.length-1].i+'） · '+c.n+' · '+c.M+' 号域';
+  $('shape').innerHTML=shapeHTML(F);
+  $('grid').innerHTML='';for(var v=1;v<=c.M;v++){var scv=r.sc[v-1],d=document.createElement('div');d.className='g'+(H[v]?' top':'');
+   d.style.background=H[v]?'':('rgba(31,99,232,'+(0.06+0.72*scv).toFixed(2)+')');
+   d.innerHTML='<b>'+P2(v)+'</b><i>'+(scv*100).toFixed(0)+'</i>';$('grid').appendChild(d)}
+  $('top').innerHTML='<span class="tag hot">🎯 模型 Top '+c.k+'：'+T.map(P2).join(' · ')+'</span><br><span class="mini">归一得分前 8：'+
+   topK(r.norm,8).map(function(v){return P2(v)+'('+(r.norm[v-1]*100).toFixed(1)+'%)'}).join(' ')+
+   ' ｜ 相似期频次最高：'+topK(Array.from(r.sim.fr).slice(1),6).map(P2).join(' · ')+'</span>';
+  var last=S.slice(-20),h='<table><tr><th>期</th>';for(v=1;v<=c.M;v++)h+='<th>'+P2(v)+'</th>';h+='</tr>';
+  last.forEach(function(d){var a={};uniq(d.no).forEach(function(x){a[x]=1});h+='<tr><th>'+d.i.slice(-5)+'</th>';
+   for(var v2=1;v2<=c.M;v2++)h+='<td class="'+(a[v2]?'hit':'')+'">'+(a[v2]?P2(v2):'·')+'</td>';h+='</tr>'});
+  h+='<tr><th>预测</th>';for(v=1;v<=c.M;v++)h+='<td class="'+(H[v]?'pred':'')+'">'+(H[v]?P2(v):'·')+'</td>';h+='</tr></table>';
+  $('trend').innerHTML=h;WG=w;
+  var pk=r.sim.pick,gs=[],GN=['近W最大','近W最小','近W跨度','近W AC','上期最大','上期最小','上期跨度','上期AC','孤','直','斜','跳','马','遗漏比·多','遗漏比·少','遗漏比·中','多段均漏','少段均漏','中段均漏'];
+  pk.forEach(function(z){gs.push(FG[z[1]].G)});
+  var all=FG.slice(W,S.length).map(function(f){return f.G}),rows=[];
+  for(var d=0;d<19;d++){
+   var a=gs.map(function(g){return g[d]}).sort(function(x,y){return x-y}),b=all.map(function(g){return g[d]});
+   var mu=a.reduce(function(x,y){return x+y},0)/(a.length||1),mb=b.reduce(function(x,y){return x+y},0)/(b.length||1);
+   rows.push('<span class="tag'+(Math.abs(mu-mb)>0.04?' hot':'')+'">'+GN[d]+' '+mu.toFixed(2)+' ['+a[Math.floor(a.length*.1)].toFixed(2)+'~'+a[Math.floor(a.length*.9)].toFixed(2)+'] / 全域 '+mb.toFixed(2)+'</span>')}
+  $('gpred').innerHTML=rows.join('')+'<div class="mini" style="margin-top:6px">相似期最近距离 '+r.sim.dist.toFixed(3)+' ｜ 命中形态期 '+r.sim.n+' 期 ｜ 橙标＝相似期与全域均值差 &gt;0.04 的维（当期形态偏向）</div>';
+ }
+ function drawBT(){if(!BT)return;var b=BT,r=b.r;
+  $('kv').innerHTML='<div><b>'+r.length+'</b><span>步行前推回测期数</span></div>'+
+   '<div><b>'+(b.hit/r.length).toFixed(2)+'</b><span>Top'+c.k+' 平均命中 / 基线 '+b.base.toFixed(2)+'</span></div>'+
+   '<div><b>'+(b.hitRate*100).toFixed(1)+'%</b><span>至少中 1 / 基线 '+(b.baseRate*100).toFixed(1)+'%</span></div>'+
+   '<div><b>'+b.auc.toFixed(3)+'</b><span>AUC / 随机 0.500</span></div>'+
+   '<div><b>'+b.ll.toFixed(4)+'</b><span>归一损失</span></div>'+
+   '<div><b>'+(b.gain*100).toFixed(1)+'%</b><span>相对基线提升</span></div>';
+  $('btNote').innerHTML='<span class="tag ok">严格无未来函数</span><span class="tag">训练窗口 '+b.tr+' 期 / 每 50 期重训</span>'+
+   '<span class="tag">相似期只取该期之前</span><span class="tag">'+esc(c.n)+' · 窗口 '+W+' · TopK '+KN+' · α '+AL+'</span>';
+  $('wt').innerHTML=(b.w?Array.from(b.w).map(function(x,j){return '<span style="color:'+(x>=0?'#1a7f4b':'#c0392b')+'">'+FN[j]+' '+(x>=0?'+':'')+x.toFixed(3)+'</span>'}):[]).join('');
+  $('det').querySelector('tbody').innerHTML=r.slice(-30).reverse().map(function(x){
+   return '<tr><td>'+esc(x.i)+'</td><td>'+x.top.map(P2).join(' ')+'</td><td>'+x.real.slice().sort(function(a,b){return a-b}).map(P2).join(' ')+'</td><td><b>'+x.hit+'</b>/'+c.k+'</td><td>'+x.auc.toFixed(3)+'</td></tr>'}).join('');
+  var DIMS=[[7,'上期AC值'],[6,'上期跨度(最大最小)'],[13,'遗漏比·多段号数'],[8,'棋形·孤点占比']],out=[],best=null;
+  DIMS.forEach(function(dm){var d=dm[0],a=r.slice().sort(function(x,y){return x.G[d]-y.G[d]}),n=a.length,q=Math.max(1,Math.floor(n/3));
+   [[0,a.slice(0,q)],[1,a.slice(q,n-q)],[2,a.slice(n-q)]].forEach(function(z){var g=z[1];if(!g.length)return;
+    var h=g.reduce(function(s,x){return s+x.hit},0)/g.length,au=g.reduce(function(s,x){return s+x.auc},0)/g.length,
+        chi=0,ex=KN*c.k/c.M;for(var v=1;v<=c.M;v++){var o=g.reduce(function(s,x){return s+x.fr[v]},0)/g.length;chi+=Math.pow(o-ex,2)/Math.max(1,ex)};
+    var nm=['低','中','高'][z[0]];out.push('<tr><td>'+dm[1]+' · '+nm+'</td><td>'+g.length+'</td><td>'+h.toFixed(2)+'</td><td>'+au.toFixed(3)+'</td><td>'+chi.toFixed(1)+'</td></tr>');
+    if(!best||Math.abs(au-.5)>Math.abs(best.au-.5))best={n:dm[1]+'·'+nm,au:au,h:h};
+   })});
+  $('layer').querySelector('tbody').innerHTML=out.join('');
+  var sig=Math.abs(best.au-.5)>0.02;
+  $('theory').innerHTML='<span class="tag'+(sig?' ok':'')+'">区分度最大层：'+esc(best.n)+' · AUC '+best.au.toFixed(3)+'</span>'+
+   '<span class="tag">整体 AUC '+(r.reduce(function(s,x){return s+x.auc},0)/r.length).toFixed(3)+'</span>'+
+   '<div class="mini" style="margin-top:5px">结论：'+(sig?'该形态层出现可观测的排序偏离，可作为缩水条件的优先对照带；仍不构成号码预测。':'各层 AUC 均在 0.5 附近，形态维度对开奖号排序无稳定预测力，仅作形态对照与缩水条件参考')+
+    '；棋形比 / 遗漏比已按「🧠 形态思路学习」卡的样本外结论'+(LEARN?'采纳分组权重与门控':'保持默认等权')+'，不改任何一注 1/N。'+'</div>';
+ }
+ function run(){cfg();$('status').textContent='回测中…';$('pg').style.width='0%';
+  var TR=Math.min(300,Math.max(60,Math.floor(S.length/3))),n=Math.min(200,S.length-TR-W-1),t0=S.length-n,r=[],w=null,tDone=0;
+  if(n<10){$('status').textContent='该彩种历史期数不足以回测（需 >'+(TR+W+11)+' 期），已出当期预测';return}
+  var tasks=[];for(var t=t0;t<S.length;t++)tasks.push(t);var _rt=Date.now();
+  var chunk=function(){
+   for(var q=0;q<5&&tDone<tasks.length;q++,tDone++){
+    var t=tasks[tDone];if((t-t0)%50===0)w=train(FG,c,W,t-TR,t,12);
+    var F=FG[t],sc=score(F,w,FG,c,W,KN,AL,S),T=topK(sc.sc,c.k),H={},R=uniq(S[t].no);R.forEach(function(v){H[v]=1});
+    var hit=T.filter(function(v){return H[v]}).length,ac=auc2(sc.sc,H),ll=0;
+    for(var v=1;v<=c.M;v++){var y=H[v]?1:0,p=Math.min(.999,Math.max(.001,sc.p[v-1]));ll-=y*Math.log(p)+(1-y)*Math.log(1-p)}
+    r.push({i:S[t].i,t:t,w:Array.from(w),top:T,real:R,hit:hit,auc:ac,ll:ll/c.M,G:F.G,fr:sc.sim.fr,p:sc.p});
+   }
+   $('pg').style.width=Math.round(tDone/tasks.length*100)+'%';
+   $('status').textContent='回测中 '+tDone+'/'+tasks.length+' 期…';
+   if(tDone<tasks.length){(window.requestAnimationFrame||function(cb){setTimeout(cb,16)})(chunk);return}
+   var hit=r.reduce(function(s,x){return s+x.hit},0),base=c.k*((r.reduce(function(s,x){return s+x.real.length},0)/r.length))/c.M,
+       v=1;for(var j=0;j<c.k;j++)v*=Math.max(0,(c.M-c.k-j))/(c.M-j);
+   var baseRate=1-v,one=r.filter(function(x){return x.hit>0}).length;
+   BT={r:r,hit:hit,base:base,baseRate:baseRate,hitRate:one/r.length,tr:TR,
+    auc:r.reduce(function(s,x){return s+x.auc},0)/r.length,ll:r.reduce(function(s,x){return s+x.ll},0)/r.length,
+    gain:(hit/r.length)/base-1,w:Array.from(w)};
+   drawBT();$('status').textContent='回测完成 '+r.length+' 期 / '+(Date.now()-_rt)+'ms · Top'+c.k+' 平均命中 '+(hit/r.length).toFixed(2)+'（基线 '+base.toFixed(2)+'） · AUC '+BT.auc.toFixed(3)+' · 正在学形态思路…';
+   setTimeout(learnShape,20);
+  };
+  setTimeout(chunk,30);
+ }
+ /* ===== 棋形比 / 遗漏比：多折滚动「学思路」 + 模型自检理论 =====
+   Logistic 权重 w 固定为回测当期的严格步行前推快照，比较才公平；
+   候选只在相似期检索的组权重 / 距离核温度 / 融合方式 / α 门控上动。
+   选参用滚动训练块，验证用其后一块（OOF），最后 1/4 作最终 holdout。 */
+var CANDS=[],JOBS=[],JOBI=0,OOF=[],FRES={},FOLDS=null,HOLDOUT=null;
+function makeCands(){
+ var out=[{gw:[1,1,1,1],tau:0,mix:0,n:'默认等权'}],vals=[.25,.5,1.8,3],g,v;
+ for(g=0;g<4;g++)for(v=0;v<vals.length;v++){var a=[1,1,1,1];a[g]=vals[v];
+  out.push({gw:a,tau:0,mix:0,n:GPN[g]+' ×'+vals[v]})}
+ [[1.8,1.8,.5,.5],[.5,.5,1.8,1.8],[1.8,.5,1.8,1.8],[.5,1.8,.5,1.8],[1.8,1.8,1.8,1.8],[.5,.5,.5,.5]]
+  .forEach(function(a){out.push({gw:a,tau:0,mix:0,n:'组合 ['+a.join(',')+']'})});
+ [.5,1,2].forEach(function(x){out.push({gw:[1,1,1,1],tau:x,mix:0,n:'距离核 τ='+x})});
+ out.push({gw:[1,1,1,1],tau:0,mix:1,n:'归一概率混合'});
+ out.push({gw:[1,1,1,1],tau:1,mix:1,n:'核加权+概率混合'});
+ return out;
+}
+function evalCand(cd,ts,beta){
+ var _g=GW,_b=BETA,_t=TAU,_m=MIX;GW=cd.gw;BETA=beta;TAU=cd.tau;MIX=cd.mix;
+ var au=0,hit=0,N=0;
+ ts.forEach(function(x){var F=FG[x.t],SM=sim(F,FG,c,W,x.t,KN,S),pv=x.p,sc=[],v,
+   sf=0,sp=0,alpha=effAlpha(F),H={},T;
+  for(v=1;v<=c.M;v++){sf+=SM.fr[v];sp+=pv[v-1]}
+  var ex=Math.max(1,sf/c.M);
+  for(v=1;v<=c.M;v++)sc.push(MIX?(alpha*(pv[v-1]/(sp||1))+(1-alpha)*(SM.fr[v]/(sf||1)))
+   :(alpha*pv[v-1]+(1-alpha)*(SM.fr[v]/ex)));
+  x.real.forEach(function(v){H[v]=1});T=topK(sc,c.k);
+  au+=auc2(sc,H);hit+=T.filter(function(v){return H[v]}).length;N++});
+ GW=_g;BETA=_b;TAU=_t;MIX=_m;
+ return {auc:N?au/N:.5,hit:N?hit/N:0,n:N};
+}
+function blocks(n,q){var out=[],sz=Math.floor(n/q);
+ for(var i=0;i<q;i++){var a=i*sz,b=i===q-1?n:(i+1)*sz;out.push(BT.r.slice(a,b))}return out}
+function concat(a){var r=[];a.forEach(function(x){r=r.concat(x)});return r}
+function pickBest(train,key){
+ var best=null,rows=[];
+ CANDS.forEach(function(cd,i){var e=evalCand(cd,train,0);
+  rows.push({i:i,auc:e.auc,hit:e.hit});
+  if(!best||e.auc>best.auc+.00005)best={i:i,cd:cd,auc:e.auc,hit:e.hit}});
+ FRES[key]=rows;return best;
+}
+function ruleText(best,tr){
+ var A=tr.slice().sort(function(x,y){return x.G[17]-y.G[17]}),q=Math.max(1,Math.floor(A.length/3)),
+     lo=A.slice(0,q),hi=A.slice(A.length-q),out=[],_g=GW,_b=BETA,_t=TAU,_m=MIX;
+ GW=[1,1,1,1];BETA=0;TAU=0;MIX=0;
+ [['少段均漏·低',lo],['少段均漏·高',hi]].forEach(function(z){
+  var aS=0,aL=0;z[1].forEach(function(x){var F=FG[x.t],sm=sim(F,FG,c,W,x.t,KN,S),H={};
+   x.real.forEach(function(v){H[v]=1});aS+=auc2(Array.from(sm.fr).slice(1),H);
+   var lp=[];for(var v=1;v<=c.M;v++)lp.push(sg(dot(x.w,X(v,F,c,W))));aL+=auc2(lp,H)});
+  out.push({n:z[0],sim:aS/(z[1].length||1),log:aL/(z[1].length||1)})});
+ var B=tr.slice().sort(function(x,y){return x.G[8]-y.G[8]}),bq=Math.max(1,Math.floor(B.length/3)),
+     blo=B.slice(0,bq),bhi=B.slice(B.length-bq),sh=[];
+ [['孤点占比·低',blo],['孤点占比·高',bhi]].forEach(function(z){
+  var aS=0,aL=0;z[1].forEach(function(x){var F=FG[x.t],sm=sim(F,FG,c,W,x.t,KN,S),H={};
+   x.real.forEach(function(v){H[v]=1});aS+=auc2(Array.from(sm.fr).slice(1),H);
+   var lp=[];for(var v=1;v<=c.M;v++)lp.push(sg(dot(x.w,X(v,F,c,W))));aL+=auc2(lp,H)});
+  sh.push({n:z[0],sim:aS/(z[1].length||1),log:aL/(z[1].length||1)})});
+ GW=_g;BETA=_b;TAU=_t;MIX=_m;
+ var d=out[1].sim-out[1].log,aHi=Math.max(.1,Math.min(.95,AL+SE_BETA*1));
+ return '条件思路·遗漏比：少段均漏低层 频率 AUC '+out[0].sim.toFixed(3)+' / Logistic '+out[0].log.toFixed(3)+
+  '；高层 频率 '+out[1].sim.toFixed(3)+' / Logistic '+out[1].log.toFixed(3)+' → '+
+  (d>0?'高层更该信相似期频率':'高层更该信号码级 Logistic')+'，门控 β='+SE_BETA.toFixed(2)+
+  ' 把高层 α 由 '+AL.toFixed(2)+' 调到 '+aHi.toFixed(2)+'。<br>条件思路·棋形比：孤点占比低层 频率 '+
+  sh[0].sim.toFixed(3)+' / Logistic '+sh[0].log.toFixed(3)+'；高层 频率 '+sh[1].sim.toFixed(3)+
+  ' / Logistic '+sh[1].log.toFixed(3)+' → '+(sh[1].sim-sh[1].log>0?'高层孤点结构下相似期频率更可靠':'高层孤点结构下号码级 Logistic 更可靠')+
+  '，棋形组权重 ×'+best.cd.gw[1].toFixed(2)+'。';
+}
+var SE_BETA=0;
+function margins(train){
+ var base=FRES.final?FRES.final[0]:null,b0=base?base.auc:0,out=[];
+ for(var g=0;g<4;g++){var up=null,dn=null;
+  (FRES.final||[]).forEach(function(x){var cd=CANDS[x.i];
+   if(cd.tau||cd.mix)return;
+   if(cd.gw[g]===1.8&&cd.gw.filter(function(v){return v!==1}).length===1)up=x.auc;
+   if(cd.gw[g]===.25&&cd.gw.filter(function(v){return v!==1}).length===1)dn=x.auc});
+  out.push({g:g,up:up==null?0:(up-b0)*100,dn:dn==null?0:(dn-b0)*100})}
+ return out;
+}
+function drawSelf(){
+ var e=$('selfBody');if(!e||!SELF)return;
+ var rows=SELF.items.map(function(x){
+  return '<tr><td>'+esc(x.n)+'</td><td>'+(x.kind==='obs'?'—':((x.d>=0?'+':'')+(x.d*100).toFixed(2)+'pp'))+'</td><td>'+
+   '<span class="tag '+(x.pass?'ok':(x.kind==='obs'?'':(x.d>0?'':'hot')))+'">'+
+   (x.kind==='obs'?'📋 结构观察':(x.pass?'✅ 已验证':(x.d>0?'⚠ 增益未达阈值':'⚠ 样本外无效')))+'</span></td></tr>'}).join('');
+ e.innerHTML='<table class="det"><thead><tr><th>优化理论 / 候选</th><th>Holdout ΔAUC</th><th>结论</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+  '<div class="mini" style="margin-top:7px"><span class="tag '+((SELF.oofPass>=2)?'ok':'hot')+'">滚动 OOF '+
+  SELF.oofPass+'/'+SELF.oof.length+' 折为正</span>'+
+  '<span class="tag">OOF 平均 '+(SELF.oofAvg>=0?'+':'')+(SELF.oofAvg*100).toFixed(2)+'pp</span>'+
+  '<span class="tag">折间标准差 '+(SELF.oofSd*100).toFixed(2)+'pp</span>'+
+  '<span class="tag">候选 '+CANDS.length+' 组 / 评估 '+SELF.evals+' 次</span></div>'+
+  '<div class="mini" style="margin-top:6px">'+esc(SELF.note)+'</div>';
+ $('selfStat').innerHTML=SELF.pass?'<span class="tag ok">✅ 最终候选样本外通过</span> 可点「采纳学习结果」作用到当期预测':
+  '<span class="tag hot">⚠ 最终候选样本外未通过</span> 默认参数保持不变，逐项增益如实列在表中';
+}
+function finishLearn(){
+ var n=BT.r.length,B=blocks(n,4);HOLDOUT=B[3];
+ /* 滚动 OOF：第 i 折用 B0..B(i-1) 选参、Bi 验证 */
+ OOF=[];
+ for(var i=1;i<=3;i++){
+  var train=concat(B.slice(0,i)),best=pickBest(train,'oof'+i),
+      v=evalCand(best.cd,B[i],0),b=evalCand(CANDS[0],B[i],0);
+  OOF.push({fold:i,best:best,auc:v.auc,base:b.auc,d:v.auc-b.auc,n:B[i].length});
+ }
+ var oofPass=OOF.filter(function(x){return x.d>0}).length,
+     oofAvg=OOF.reduce(function(s,x){return s+x.d},0)/OOF.length,
+     oofSd=Math.sqrt(OOF.reduce(function(s,x){return s+(x.d-oofAvg)*(x.d-oofAvg)},0)/OOF.length);
+ var finalTrain=concat(B.slice(0,3)),fin=pickBest(finalTrain,'final');
+ /* β 门控精调：只在最终候选上搜 -0.15/0/0.15，取 holdout 之前不能看，故在 finalTrain 上选 */
+ var bb=SE_BETA=0,bestB=0;
+ [-.15,0,.15].forEach(function(x){var e=evalCand(fin.cd,finalTrain,x);if(e.auc>bestB+.00005){bestB=e.auc;SE_BETA=x}});
+ var hold=evalCand(fin.cd,HOLDOUT,SE_BETA),hold0=evalCand(CANDS[0],HOLDOUT,0),
+     d=hold.auc-hold0.auc,pass=d>0.001&&oofPass>=2&&hold.hit>=hold0.hit-.001;
+ /* 逐项理论：holdout 上「只改这一项」相对默认基线的增益 */
+ var items=[],def=CANDS[0],tests=[
+  {n:'T1 组权重：棋形比 / 遗漏比检索加权',cd:fin.cd},
+  {n:'T2 距离核温度 τ（近相似期加权）',cd:CANDS.find(function(x){return x.tau===1&&!x.mix})},
+  {n:'T3 归一概率混合（尺度可比融合）',cd:CANDS.find(function(x){return x.mix===1&&!x.tau})},
+  {n:'T4 α 门控 β（少段均漏条件）',cd:fin.cd,beta:SE_BETA}
+ ];
+ tests.forEach(function(z){if(!z.cd)return;
+  var e=evalCand(z.cd,HOLDOUT,z.beta||0),dd=e.auc-hold0.auc;
+  items.push({n:z.n,d:dd,pass:dd>0.001})});
+ /* T5：相似期距离 / 频率熵 与 AUC 的真实相关（不是编造结论） */
+ var rr=BT.r,ds=[],as=[];rr.forEach(function(x){ds.push(x.G?x.G[17]:0);as.push(x.auc)});
+ var muD=ds.reduce(function(a,b){return a+b},0)/ds.length,muA=as.reduce(function(a,b){return a+b},0)/as.length,
+     cov=0,vD=0,vA=0;for(var z=0;z<ds.length;z++){cov+=(ds[z]-muD)*(as[z]-muA);vD+=(ds[z]-muD)*(ds[z]-muD);vA+=(as[z]-muA)*(as[z]-muA)}
+ var corr=vD&&vA?cov/Math.sqrt(vD*vA):0;
+ items.push({n:'T5 少段均漏 与 命中AUC 相关性 r='+corr.toFixed(3),d:0,pass:Math.abs(corr)>0.05});
+ items.push({n:'T6 滚动 OOF 稳定性（'+oofPass+'/3 折为正，σ='+(oofSd*100).toFixed(2)+'pp）',d:oofAvg,pass:oofPass>=2&&oofSd<0.01});
+ SELF={items:items,oof:OOF,oofPass:oofPass,oofAvg:oofAvg,oofSd:oofSd,pass:pass,evals:JOBI,
+  note:'口径：Holdout＝回测段最后 1/4（'+HOLDOUT.length+' 期），OOF＝按时间顺序滚动 3 折，'+
+   '训练块选参、其后一块验证，Logistic 权重固定为各期严格步行前推快照。'+
+   '增益未达 +0.10pp 或折间不稳的一律不采纳；不预测开奖号、不改任何一注 1/N。'};
+ var M=margins(finalTrain),rule=ruleText(fin,finalTrain);
+ var fmt=function(v){return Math.abs(v)<.005?'≈0':(v>=0?'+':'')+v.toFixed(2)};
+ $('lrules').innerHTML='<b>学到的思路</b>：'+GPN.map(function(nn,g){var v=fin.cd.gw[g];
+   return '<span class="tag'+(v>1.05?' ok':v<.95?' hot':'')+'">'+esc(nn)+' ×'+v.toFixed(2)+
+    (v>1.05?'（放大，相似期更看重该结构）':v<.95?'（抑制）':'（不变）')+'</span>'}).join('')+
+  '<span class="tag">距离核 τ='+fin.cd.tau+'</span><span class="tag">融合 '+(fin.cd.mix?'归一概率混合':'原 additive')+'</span>'+
+  '<span class="tag">门控 β='+SE_BETA.toFixed(2)+'</span><br><span class="mini">'+rule+
+  '<br>单组边际（相对默认等权的训练段 AUC，pp）：'+M.map(function(m){return GPN[m.g]+' ×1.8 '+fmt(m.up)+' / ×0.25 '+fmt(m.dn)}).join('；')+
+  '</span><br><span class="tag'+(pass?' ok':' hot')+'">'+(pass?'✅ 样本外通过':'⚠ 样本外未通过，不采纳')+'</span>'+
+  ' 训练段 AUC '+fin.auc.toFixed(4)+'（基线 '+(FRES.final[0]?FRES.final[0].auc.toFixed(4):'—')+'）｜ Holdout AUC '+
+  hold.auc.toFixed(4)+' vs 基线 '+hold0.auc.toFixed(4)+'（'+(d>=0?'+':'')+(d*100).toFixed(2)+'pp）｜ Top命中 '+
+  hold.hit.toFixed(3)+' vs '+hold0.hit.toFixed(3);
+ window.__YB_PENDING={gw:fin.cd.gw.slice(),beta:SE_BETA,tau:fin.cd.tau,mix:fin.cd.mix,pass:pass,
+  tr:fin.auc,va:hold.auc,vb:hold0.auc,d:d,rule:rule.replace(/<br>/g,' '),lot:LOT};
+ var H=[];try{H=JSON.parse(localStorage.getItem('YB_MODEL_LEARN_HIST')||'[]')||[]}catch(e){}
+ H.push({lot:LOT,ts:new Date().toLocaleString('zh-CN',{hour12:false}).slice(5,16),pass:pass,d:d,
+  gw:fin.cd.gw,beta:SE_BETA,tau:fin.cd.tau,mix:fin.cd.mix,oof:oofPass});
+ try{localStorage.setItem('YB_MODEL_LEARN_HIST',JSON.stringify(H.slice(-30)))}catch(e){}
+ drawLearn();drawSelf();
+ $('status').textContent='回测完成 · 形态思路已学（'+(pass?'样本外通过':'未通过，如实保留默认')+'）';
+}
+/* ===== 形态思路学习 v3：候选×期数 AUC 矩阵一次算完，各段自由聚合 =====
+   原来的滚动折/候选/期数三重循环会重复评估同一 (候选,期) 最多 4 次；
+   这里把 28 候选 × 回测每期 的 AUC/Top命中预计算成矩阵，选参与验证只做区间求和。
+   Logistic 概率 x.p 固定为各期严格步行前推快照，比较依旧公平。 */
+function segAuc(EA,a,b){var s=0,n=b-a;for(var i=a;i<b;i++)s+=EA[i];return n?s/n:.5}
+function segHit(HA,a,b){var s=0,n=b-a;for(var i=a;i<b;i++)s+=HA[i];return n?s/n:0}
+function learnShape(){
+ if(!BT||!BT.r||BT.r.length<40){$('lstat').textContent='回测期数不足，无法学习';return}
+ buildComp();CANDS=makeCands();FRES={};SELF=null;
+ $('lstat').textContent='形态思路学习中…（候选矩阵 + 滚动 OOF）';
+ $('selfStat').innerHTML='<span class="tag">自检评估中…</span>';
+ var R=BT.r,N=R.length,B=blocks(N,4),cut3=B[0].length+B[1].length+B[2].length,
+     NC=CANDS.length,EA=[],HA=[],ci,ti;
+ for(ci=0;ci<NC;ci++){EA.push(new Float64Array(N));HA.push(new Float64Array(N))}
+ var t0=Date.now(),jobs=[],q=0;
+ for(ci=0;ci<NC;ci++)for(ti=0;ti<N;ti++)jobs.push([ci,ti]);
+ var step=function(){
+  var budget=50;
+  while(budget-->0&&q<jobs.length){
+   var j=jobs[q++],cd=CANDS[j[0]],x=R[j[1]],
+       _g=GW,_b=BETA,_t=TAU,_m=MIX;
+   GW=cd.gw;BETA=0;TAU=cd.tau;MIX=cd.mix;
+   var F=FG[x.t],SM=sim(F,FG,c,W,x.t,KN,S),pv=x.p,sc=[],v,sf=0,sp=0,alpha=effAlpha(F),H={};
+   for(v=1;v<=c.M;v++){sf+=SM.fr[v];sp+=pv[v-1]}
+   var ex=Math.max(1,sf/c.M);
+   for(v=1;v<=c.M;v++)sc.push(cd.mix?(alpha*(pv[v-1]/(sp||1))+(1-alpha)*(SM.fr[v]/(sf||1)))
+    :(alpha*pv[v-1]+(1-alpha)*(SM.fr[v]/ex)));
+   x.real.forEach(function(v){H[v]=1});
+   EA[j[0]][j[1]]=auc2(sc,H);
+   HA[j[0]][j[1]]=topK(sc,c.k).filter(function(v){return H[v]}).length;
+   GW=_g;BETA=_b;TAU=_t;MIX=_m;
+  }
+  $('pg').style.width=(q/jobs.length*100).toFixed(0)+'%';
+  $('status').textContent='模型自检 '+q+'/'+jobs.length+' 组评估…';
+  if(q<jobs.length){setTimeout(step,0);return}
+  finish();
+ };
+ function finish(){
+  var bestOn=function(a,b){var bi=0,ba=-1,rows=[];
+   for(var i=0;i<NC;i++){var au=segAuc(EA[i],a,b);rows.push({i:i,auc:au,hit:segHit(HA[i],a,b)});
+    if(au>ba+.00005){ba=au;bi=i}}
+   return {i:bi,cd:CANDS[bi],auc:ba,rows:rows}};
+  var o=[],ptr=0;
+  for(var f=1;f<=3;f++){
+   var a=ptr,ptr2=ptr+B[f].length,best=bestOn(0,a),
+       au=segAuc(EA[best.i],a,ptr2),bu=segAuc(EA[0],a,ptr2);
+   o.push({fold:f,best:best,auc:au,base:bu,d:au-bu,n:B[f].length});ptr=ptr2;
+  }
+  var oofPass=o.filter(function(x){return x.d>0}).length,
+      oofAvg=o.reduce(function(s,x){return s+x.d},0)/o.length,
+      oofSd=Math.sqrt(o.reduce(function(s,x){return s+(x.d-oofAvg)*(x.d-oofAvg)},0)/o.length);
+  var fin=bestOn(0,cut3);FRES.final=fin.rows;
+  var finalTrain=R.slice(0,cut3),H=R.slice(cut3);
+  /* β 门控只在最终候选上精调（训练集内选，不看 Holdout） */
+  SE_BETA=0;var bb=0;
+  [-.15,0,.15].forEach(function(x){var e=evalCand(fin.cd,finalTrain,x);
+   if(e.auc>bb+.00005){bb=e.auc;SE_BETA=x}});
+  var hold=evalCand(fin.cd,H,SE_BETA),hold0=evalCand(CANDS[0],H,0),
+      d=hold.auc-hold0.auc,pass=d>0.001&&oofPass>=2&&hold.hit>=hold0.hit-.001;
+  var items=[],tests=[
+   {n:'T1 组权重：棋形比 / 遗漏比检索加权',i:fin.i},
+   {n:'T2 距离核温度 τ（近相似期加权）',i:CANDS.findIndex(function(x){return x.tau===1&&!x.mix})},
+   {n:'T3 归一概率混合（尺度可比融合）',i:CANDS.findIndex(function(x){return x.mix===1&&!x.tau})}];
+  tests.forEach(function(z){if(z.i<0)return;var dd=segAuc(EA[z.i],cut3,N)-segAuc(EA[0],cut3,N);
+   items.push({n:z.n,d:dd,pass:dd>0.001})});
+  var t4=evalCand(fin.cd,H,SE_BETA).auc-hold0.auc;
+  items.push({n:'T4 α 门控 β（少段均漏条件）',d:t4,pass:t4>0.001});
+  var ds=[],as=[];R.forEach(function(x){ds.push(x.G?x.G[17]:0);as.push(x.auc)});
+  var muD=ds.reduce(function(a,b){return a+b},0)/ds.length,muA=as.reduce(function(a,b){return a+b},0)/as.length,
+      cov=0,vD=0,vA=0;for(var z2=0;z2<ds.length;z2++){cov+=(ds[z2]-muD)*(as[z2]-muA);
+       vD+=(ds[z2]-muD)*(ds[z2]-muD);vA+=(as[z2]-muA)*(as[z2]-muA)}
+  var corr=vD&&vA?cov/Math.sqrt(vD*vA):0;
+  items.push({n:'T5 少段均漏 与 命中AUC 相关性 r='+corr.toFixed(3),d:0,pass:false,kind:'obs'});
+  items.push({n:'T6 滚动 OOF 稳定性（'+oofPass+'/3 折为正，σ='+(oofSd*100).toFixed(2)+'pp）',
+   d:oofAvg,pass:oofPass>=2&&oofSd<0.01});
+  SELF={items:items,oof:o,oofPass:oofPass,oofAvg:oofAvg,oofSd:oofSd,pass:pass,evals:jobs.length,
+   note:'口径：Holdout＝回测段最后 1/4（'+H.length+' 期），OOF＝按时间顺序滚动 3 折，训练块选参、其后一块验证；'+
+    'Logistic 权重固定为各期严格步行前推快照。增益未达 +0.10pp 或折间不稳的一律不采纳；不预测开奖号、不改任何一注 1/N。'+
+    ' 学习耗时 '+(Date.now()-t0)+'ms。'+
+    (pass?'':' 结论：本轮所有可学习参数在严格样本外均未带来稳定增益，模型维持默认口径，定位为形态对照与缩水条件参考，不作号码预测。')};
+  var M=margins(finalTrain),rule=ruleText(fin,finalTrain);
+  var fmt=function(v){return Math.abs(v)<.005?'≈0':(v>=0?'+':'')+v.toFixed(2)};
+  $('lrules').innerHTML='<b>学到的思路</b>：'+GPN.map(function(nn,g){var v=fin.cd.gw[g];
+    return '<span class="tag'+(v>1.05?' ok':v<.95?' hot':'')+'">'+esc(nn)+' ×'+v.toFixed(2)+
+     (v>1.05?'（放大，相似期更看重该结构）':v<.95?'（抑制）':'（不变）')+'</span>'}).join('')+
+   '<span class="tag">距离核 τ='+fin.cd.tau+'</span><span class="tag">融合 '+(fin.cd.mix?'归一概率混合':'原 additive')+'</span>'+
+   '<span class="tag">门控 β='+SE_BETA.toFixed(2)+'</span><br><span class="mini">'+rule+
+   '<br>单组边际（相对默认等权的训练段 AUC，pp）：'+M.map(function(m){return GPN[m.g]+' ×1.8 '+fmt(m.up)+' / ×0.25 '+fmt(m.dn)}).join('；')+
+   '</span><br><span class="tag'+(pass?' ok':' hot')+'">'+(pass?'✅ 样本外通过':'⚠ 样本外未通过，不采纳')+'</span>'+
+   ' 训练段 AUC '+fin.auc.toFixed(4)+'（基线 '+(fin.rows[0]?fin.rows[0].auc.toFixed(4):'—')+'）｜ Holdout AUC '+
+   hold.auc.toFixed(4)+' vs 基线 '+hold0.auc.toFixed(4)+'（'+(d>=0?'+':'')+(d*100).toFixed(2)+'pp）｜ Top命中 '+
+   hold.hit.toFixed(3)+' vs '+hold0.hit.toFixed(3)+'｜ 滚动 OOF '+oofPass+'/3 折为正';
+  window.__YB_PENDING={gw:fin.cd.gw.slice(),beta:SE_BETA,tau:fin.cd.tau,mix:fin.cd.mix,pass:pass,
+   tr:fin.auc,va:hold.auc,vb:hold0.auc,d:d,rule:rule.replace(/<br>/g,' '),lot:LOT};
+  var HH=[];try{HH=JSON.parse(localStorage.getItem('YB_MODEL_LEARN_HIST')||'[]')||[]}catch(e){}
+  HH.push({lot:LOT,ts:new Date().toLocaleString('zh-CN',{hour12:false}).slice(5,16),pass:pass,d:d,
+   gw:fin.cd.gw,beta:SE_BETA,tau:fin.cd.tau,mix:fin.cd.mix,oof:oofPass});
+  try{localStorage.setItem('YB_MODEL_LEARN_HIST',JSON.stringify(HH.slice(-30)))}catch(e){}
+  drawLearn();drawSelf();
+  $('status').textContent='回测完成 · 形态思路已学（'+(pass?'样本外通过':'未通过，如实保留默认')+'）';
+ }
+ setTimeout(step,20);
+}
+$('lrun').onclick=function(){if(!BT){$('lstat').textContent='请先点「立即回测学习」';return}
+ $('lstat').textContent='形态思路学习中…';setTimeout(learnShape,20)};
+$('ladopt').onclick=function(){var x=window.__YB_PENDING;if(!x||x.lot!==LOT){$('lstat').textContent='请先学习当前彩种';return}
+ GW=x.gw.slice();BETA=x.beta;TAU=x.tau||0;MIX=x.mix||0;
+ LEARN={ts:new Date().toLocaleString('zh-CN',{hour12:false}).slice(5,16),GW:GW.slice(),BETA:BETA,
+  TAU:TAU,MIX:MIX,tr:x.tr,va:x.va,vb:x.vb,rule:x.pass?'样本外通过':'手动采纳（样本外未通过）'};
+ saveLearn(LEARN);drawLearn();drawPred();$('lstat').innerHTML+=' <span class="tag ok">已采纳并作用于当期预测</span>'};
+$('lreset').onclick=function(){var o={};try{o=JSON.parse(localStorage.getItem(LK())||'{}')||{}}catch(e){}delete o[LOT];
+ try{localStorage.setItem(LK(),JSON.stringify(o))}catch(e){}
+ GW=[1,1,1,1];BETA=0;TAU=0;MIX=0;LEARN=null;window.__YB_PENDING=null;
+ drawLearn();drawPred();$('lstat').textContent='已还原默认等权 · 点「学习形态思路」重新开始'};
+ $('lot').innerHTML=Object.keys(CFG).map(function(k){return '<option value="'+k+'">'+CFG[k].n+'</option>'}).join('');
+ ['win','kn','alpha'].forEach(function(k){$(k).onchange=function(){BT=null;drawPred();clearSelf();$('status').textContent='参数已改，点「立即回测学习」重跑'}});
+ $('lot').onchange=function(){BT=null;drawPred();clearSelf();__lt=liveTop();
+  $('status').textContent='彩种已切，点「立即回测学习」重跑'};
+ function clearSelf(){SELF=null;var e=$('selfBody');if(e)e.innerHTML='';
+  var q=$('selfStat');if(q)q.innerHTML='<span class="tag">参数已变 · 点「立即回测学习」重跑自检</span>'}
+ function liveTop(){try{var o=(JSON.parse(localStorage.getItem('YB_LOT_ISSUES')||'{}')||{})[LOT]||{};
+  return Object.keys(o).map(Number).sort(function(a,b){return b-a})[0]||''}catch(e){return ''}}
+ var __lt=liveTop();
+ setTimeout(function(){var x=liveTop();if(x&&String(x)!==String(__lt)){__lt=x;drawPred();
+  $('status').textContent='已接入自动录入最新期 '+x+' · 当期预测已刷新'}},2600);
+ setInterval(function(){var x=liveTop();if(x&&String(x)!==String(__lt)){__lt=x;drawPred();
+  $('status').textContent='检测到新录入 '+x+' 期 · 当期预测已刷新（回测需重跑）'}},6000);
+$('run').onclick=run;$('pred').onclick=function(){drawPred();$('status').textContent='当期预测已刷新'};
+ drawPred();
+})();
+</script></body></html>

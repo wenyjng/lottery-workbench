@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>每期开奖详情 · 销量/奖池/返奖率/奖级实派</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#1c2740;font:13px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:12px 12px 30px}
+h1{font-size:17px;color:#5b3fa8;margin:2px 0 4px}.sub{font-size:11px;color:#8590a4;margin-bottom:10px;line-height:1.7}
+.card{background:#fff;border:1px solid #e6eaf1;border-radius:14px;padding:11px 12px;margin:10px 0;box-shadow:0 1px 4px rgba(30,50,90,.05)}.card h2{font-size:14px;margin:0 0 8px;color:#2b3650}
+.bar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;font-size:11.5px;color:#5b6880}select,button{font:inherit}select{border:1px solid #dfe7f5;border-radius:9px;padding:6px 8px;background:#fff;color:#2b3650}button{background:linear-gradient(135deg,#1f63e8,#5b3fa8);color:#fff;border:0;border-radius:9px;padding:7px 12px;cursor:pointer}
+.kv{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}.kv div{background:linear-gradient(180deg,#f7faff,#fff);border:1px solid #e9eef8;border-radius:12px;padding:9px}.kv b{display:block;font-size:15px;color:#1b3c6e;line-height:1.35}.kv span{font-size:9.5px;color:#8a94a8}
+table{width:100%;border-collapse:collapse;font-size:11px;display:block;overflow-x:auto;white-space:nowrap}th,td{border-bottom:1px solid #eef2f9;padding:5px 6px;text-align:left}th{color:#8a94a8;background:#fafbfe;font-weight:600}tr:nth-child(even) td{background:#fcfdff}
+.tag{display:inline-block;border:1px solid #dfe7f5;border-radius:999px;padding:2px 8px;font-size:10px;color:#5c6880;background:#f7faff;margin:2px 5px 2px 0}.tag.ok{border-color:#bfe3cd;background:#effaf3;color:#1d7a45}
+.mini{font-size:10.5px;color:#8590a4;line-height:1.75}.no{font:11px ui-monospace,Menlo,monospace;background:#f3f6ff;border:1px solid #e3eafb;border-radius:9px;padding:6px 9px;color:#1b3c6e;word-break:break-all}
+</style></head><body>
+<h1>📊 每期开奖详情</h1><div class="sub">每期<b>销量、累计奖池、返奖率、各奖级中奖注数与单注实派奖金 / 应派金额合计</b>均取官方开奖公告原值；排列型取各奖级注数与单注奖金，七乐彩/快乐8 公告只给合计则如实留空。数据截至 <b id="asof">—</b>。</div>
+<div class="card"><div class="bar"><label>彩种</label><select id="lot"></select><label>期号</label><select id="iss"></select><span class="tag" id="issCnt">—</span><label>窗口</label><select id="win"><option>10</option><option selected>20</option><option>60</option><option>120</option></select><button id="prev">◀ 上一期</button><button id="next">下一期 ▶</button></div><div class="no" id="no" style="margin-top:8px">—</div></div>
+<div class="card"><h2>本期指标</h2><div class="kv" id="kv"></div><div class="mini" id="meta" style="margin-top:7px"></div></div>
+<div class="card"><h2>各奖级 · 中奖注数 / 实派奖金 / 应派金额</h2><table id="lv"><thead><tr><th>奖级</th><th>中奖注数</th><th>每注实派奖金(元)</th><th>应派金额合计(元)</th><th>占销量</th></tr></thead><tbody></tbody></table><div class="mini" id="lvn"></div></div>
+<div class="card"><h2>逐期明细（窗口内，倒序）</h2><table id="rows"><thead><tr><th>期号</th><th>日期</th><th>销量(元)</th><th>奖池(元)</th><th>固定返奖率</th><th>全奖级返奖率</th><th>中奖注数合计</th><th>奖级数</th><th>最高奖注数</th></tr></thead><tbody></tbody></table></div>
+<div class="card"><h2>口径与边界</h2><div class="mini"><b>销量</b>＝官方公告当期销售额；<b>累计奖池</b>＝公告原值（排列型无固定奖池、快乐8 分固定/浮动奖池）；<b>固定返奖率</b>＝固定/基本奖应派 ÷ 销量，<b>全奖级返奖率</b>＝全部奖级应派 ÷ 销量（含浮动奖、追加与派奖）。大乐透 code＝级别＋kind×10，kind 0基本 / 1追加 / 2派奖 / 3基本派奖 / 4追加派奖；双色球无追加。<br>「实派奖金」即每注中奖奖金原值（早期部分期次为 0 表示未中出或公告未列）；应派金额合计＝公告原值，排列型由注数×单注奖金现算。七乐彩 / 快乐8 逐档明细未提供，只给合计，不反推不补造。<br>来源：官方开奖公告原值快照（<code>YB_LOT_DATA</code>）与自动录入台账（<code>YB_LOT_ISSUES</code>）；定时快照不是长连接，仅用于模拟试玩与数据管理，不预测开奖号。</div></div>
+<script>
+(function(){'use strict';var $=function(i){return document.getElementById(i)},E=window.parent&&window.parent.YB_LOT_ENGINE,
+ D=(window.parent&&window.parent.YB_LOT_DATA)||window.YB_LOT_DATA;
+ if(!D){try{var _x=new XMLHttpRequest();_x.open('GET','data.js',false);_x.send();(new Function(_x.responseText))();D=window.YB_LOT_DATA}catch(e){}}
+ function esc(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+ function I(x){return x==null||!isFinite(x)?'—':Number(x).toLocaleString('en-US')}
+ function pc(x){return x==null||!isFinite(x)?'—':(x*100).toFixed(2)+'%'}
+ function W(x){return x==null||!isFinite(x)?'—':(x/1e8).toFixed(3)+'亿'}
+ function L(){try{return window.parent.localStorage}catch(e){return localStorage}}
+ var NM={dlt:'大乐透',ssq:'双色球',kl8:'快乐8',qlc:'七乐彩',pl3:'排列三',pl5:'排列五',d3:'福彩3D'},KS=E?E.lots.map(function(x){return x.k}):Object.keys(NM),R={},lot='dlt';
+ function rows(k){if(!E)return [];try{return E.rows(k)||[]}catch(e){return []}}
+ function fillLot(){var o=KS.filter(function(k){return rows(k).length});$('lot').innerHTML=o.map(function(k){return '<option value="'+k+'">'+esc(NM[k]||k)+' · '+rows(k).length+' 期</option>'}).join('')}
+ function fillIss(){var a=rows(lot);$('iss').innerHTML=a.map(function(x){return '<option value="'+esc(x.i)+'">'+esc(x.i)+' · '+esc((x.d||'').slice(0,10))+'</option>'}).join('');var q=$('issCnt');if(q)q.textContent='全量 '+a.length+' 期'}
+ function cur(){var a=rows(lot),v=$('iss').value;for(var i=0;i<a.length;i++)if(String(a[i].i)===String(v))return a[i];return a[0]||{}}
+ function draw(){
+  var x=cur(),lv=x.lv||[],wn=parseInt($('win').value,10)||20,a=rows(lot),idx=Math.max(0,a.indexOf(x)),seg=a.slice(Math.max(0,idx-wn+1),Math.min(a.length,idx+wn));
+  $('asof').textContent=(D&&D.detail&&D.detail.asof)||(D&&D.asof)||'—';
+  $('no').textContent=esc(x.i||'—')+' 期 · '+esc(x.d||'')+' ｜ 开奖号：'+esc(x.no||'—');
+  $('kv').innerHTML='<div><b>'+W(x.sales)+'</b><span>本期销量 '+I(x.sales)+' 元</span></div>'+
+   '<div><b>'+W(x.pool)+'</b><span>累计奖池 '+I(x.pool)+' 元</span></div>'+
+   '<div><b>'+pc(x.rr)+'</b><span>固定/基本返奖率</span></div>'+
+   '<div><b>'+pc(x.rrAll)+'</b><span>全奖级返奖率</span></div>'+
+   '<div><b>'+W(x.pay)+'</b><span>返奖合计（应派）</span></div>'+
+   '<div><b>'+I(x.nt)+'</b><span>中奖注数合计</span></div>';
+  $('meta').innerHTML='<span class="tag ok">'+esc(x.src||'—')+'</span>'+(x.pool2!=null?'<span class="tag">浮动奖池 '+W(x.pool2)+'</span>':'')+
+   (x.fl!=null?'<span class="tag">浮动应派 '+W(x.fl)+'</span><span class="tag">固定应派 '+W(x.fix)+'</span>':'')+
+   (x.nf!=null?'<span class="tag">固定奖注数 '+I(x.nf)+'</span>':'')+
+   '<br>奖级 '+lv.length+' 档 ｜ 台账共 '+a.length+' 期 ｜ 签名 '+(E?esc(String(E.sig()).slice(0,40)):'—');
+  $('lv').querySelector('tbody').innerHTML=lv.length?lv.map(function(v){
+    return '<tr><td>'+esc(v.n)+'</td><td>'+I(v.cnt)+'</td><td>'+(v.prize<0?'—':I(v.prize))+'</td><td>'+I(v.pay)+'</td><td>'+pc(x.sales&&v.pay?v.pay/x.sales:null)+'</td></tr>'}).join(''):
+    '<tr><td colspan="5" style="color:#b7412c">官方公告仅给合计，逐档注数/实派奖金未提供（不反推不补造）</td></tr>';
+  $('lvn').textContent=x.lvNote||(lv.length?'每注实派奖金与应派金额合计取官方公告原值；占销量＝应派÷当期销售额。':'');
+  $('rows').querySelector('tbody').innerHTML=seg.map(function(r){
+   var top=(r.lv||[]).filter(function(v){return (v.lvl||0)<=1||/一等奖|直选|单选/.test(v.n)}).reduce(function(s,v){return s+(v.cnt||0)},0);
+   return '<tr'+(r===x?' style="background:#eef4ff"':'')+'><td>'+esc(r.i)+'</td><td>'+esc((r.d||'').slice(0,10))+'</td><td>'+I(r.sales)+'</td><td>'+I(r.pool)+'</td><td>'+pc(r.rr)+'</td><td>'+pc(r.rrAll)+'</td><td>'+I(r.nt)+'</td><td>'+(r.lv||[]).length+'</td><td>'+I(top||null)+'</td></tr>'}).join('');
+ }
+ $('lot').onchange=function(){lot=this.value;fillIss();draw()};$('iss').onchange=draw;$('win').onchange=draw;
+ $('prev').onclick=function(){var a=rows(lot),i=a.indexOf(cur());if(i<a.length-1){$('iss').value=a[i+1].i;draw()}};
+ $('next').onclick=function(){var a=rows(lot),i=a.indexOf(cur());if(i>0){$('iss').value=a[i-1].i;draw()}};
+ window.addEventListener('yb-lot-auto',draw);
+ fillLot();lot=$('lot').value||'dlt';fillIss();draw();
+})();
+</script></body></html>

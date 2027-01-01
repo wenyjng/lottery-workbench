@@ -1,0 +1,77 @@
+{
+  "id": "/",
+  "name": "数字彩票工作台 · 选号与独立模型",
+  "short_name": "数字彩票",
+  "description": "7 彩种全量开奖台账、组合/排列选号、独立分析模型、自动录入与联网更新（模拟试玩，不产生真实投注）",
+  "lang": "zh-CN",
+  "start_url": "./lottery.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#5b3fa8",
+  "background_color": "#f4f6fb",
+  "categories": [
+    "utilities",
+    "entertainment"
+  ],
+  "prefer_related_applications": false,
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "组合型选号",
+      "short_name": "选号",
+      "url": "./lottery.html?tab=pick",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "独立分析模型",
+      "short_name": "模型",
+      "url": "./lottery.html?tab=model",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "自动录入",
+      "short_name": "更新",
+      "url": "./lottery.html?tab=auto",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

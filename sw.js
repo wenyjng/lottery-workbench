@@ -4,7 +4,7 @@
    大文件跨版本复用，按彩种分片后启动只解析当前彩种那一份。 */
 var SHELL='yb-lot-shell-v50';
 var ASSET='yb-lot-assets-v1';
-var BOOT=['./','./index.html','./lottery.html','./manifest.webmanifest','./install.html','./icon-180.png','./icon-192.png','./icon-512.png'];
+var BOOT=['./','./index.html','./lottery.html','./manifest.webmanifest','./install.html','./version.txt','./icon-180.png','./icon-192.png','./icon-512.png'];
 var BIG=['./彩票模拟试玩选号页.html','./彩票模拟试玩选号页_排列型.html','./组合型四彩种_销量实票开奖统一.html',
  './排列型三彩种_销量实票开奖统一.html','./issues.html','./auto.html','./model.html','./funcs.html','./data.js','./pack.js',
  './pick_data.js','./pick_data_full.js','./pick_d_dlt.js','./pick_d_ssq.js','./pick_d_qlc.js','./pick_d_kl8.js'];
